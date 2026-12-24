@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { parse } from "yaml";
 import { MinikubeHome, goArch, goOs } from "../src/config/home.js";
@@ -17,8 +17,8 @@ after(() => rm(folder, { recursive: true, force: true }));
 
 describe("the minikube folder", () => {
   it("is where the original has it", () => {
-    assert.equal(new MinikubeHome("/x").path, join("/x", ".minikube"));
-    assert.equal(new MinikubeHome("/x/.minikube").path, "/x/.minikube");
+    assert.equal(new MinikubeHome("/x").path, resolve("/x/.minikube"));
+    assert.equal(new MinikubeHome("/x/.minikube").path, resolve("/x/.minikube"));
     assert.match(new MinikubeHome().path, /\.minikube$/);
     assert.deepEqual([goArch("x64"), goArch("arm64"), goArch("riscv64"), goOs("win32"), goOs("linux")], ["amd64", "arm64", "riscv64", "windows", "linux"]);
   });

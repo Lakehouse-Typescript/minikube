@@ -15,7 +15,7 @@ const anchor = (heading: string): string => heading.toLowerCase().replace(/[^\p{
 
 describe("the documentation", () => {
   it("has examples that compile", () => {
-    const examples = new Map(pages.flatMap(({ path, text }) => [...text.matchAll(/^```ts\n([^]*?)^```$/gm)].map(([, code = ""], index): [string, string] => [join(root, "test", `${path.replace(/\W/g, "-")}-${index + 1}.ts`), code])));
+    const examples = new Map(pages.flatMap(({ path, text }) => [...text.matchAll(/^```ts\n([^]*?)^```$/gm)].map(([, code = ""], index): [string, string] => [join(root, "test", `${path.replace(/\W/g, "-")}-${index + 1}.ts`).replaceAll("\\", "/"), code])));
     assert.ok(examples.size > 10);
     const { config } = ts.readConfigFile(join(root, "tsconfig.json"), (path) => readFileSync(path, "utf8")) as { config: { compilerOptions: object } };
     const { options } = ts.convertCompilerOptionsFromJson({ ...config.compilerOptions, rootDir: undefined, outDir: undefined, noEmit: true, declaration: false, skipLibCheck: true, paths: { "minikube-typescript": ["./src/index.ts"] } }, root);

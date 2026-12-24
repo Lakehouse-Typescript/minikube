@@ -86,8 +86,8 @@ describe("downloads", () => {
       open.add(socket);
       upstream.on("error", () => undefined);
       socket.on("error", () => undefined);
-      // A proxy that ends connections the hard way.
-      upstream.once("close", () => socket.resetAndDestroy());
+      // A proxy that ends connections the hard way. Windows then drops what the other side has not read yet, so it gets time to.
+      upstream.once("close", () => process.platform === "win32" ? setTimeout(() => socket.resetAndDestroy(), 200).unref() : socket.resetAndDestroy());
     });
     env = { HTTPS_PROXY: `http://user:pa%20ss@127.0.0.1:${await listen(proxy)}`, SSL_CERT_FILE: join(folder, "ca.pem") };
   });

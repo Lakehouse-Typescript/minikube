@@ -155,7 +155,8 @@ describe("archives", () => {
     const out = join(folder, "unpacked");
     await mkdir(out);
     execFileSync("tar", ["-xf", "-", "-C", out], { input: archive });
-    assert.deepEqual((await readdir(out)).sort(), ["a", "deep", "größe 🌟"]);
+    // The tar of macOS takes accents apart.
+    assert.deepEqual((await readdir(out)).map((name) => name.normalize()).sort(), ["a", "deep", "größe 🌟"]);
     assert.equal((await readFile(join(out, long))).length, 513);
     assert.equal((await stat(join(out, long))).mode & 0o777, 0o755);
     assert.throws(() => tarMember("a\0b", 0, 0o644), usage);
