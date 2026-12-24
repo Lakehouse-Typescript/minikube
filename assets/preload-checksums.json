@@ -1,0 +1,14 @@
+{
+ "preloaded-images-k8s-v18-v1.37.0-containerd-overlay2-amd64.tar.lz4": "06de0e74d67dee11686adf73090cf8aa547fa3321b498a9a24e8778337e37c44",
+ "preloaded-images-k8s-v18-v1.37.0-containerd-overlay2-arm64.tar.lz4": "dd2ba0f4527225a3c8b7ae5789dd36011a568cbcd95819672e606fc30976e22d",
+ "preloaded-images-k8s-v18-v1.37.0-cri-o-overlay-amd64.tar.lz4": "fdf9469065a911fcdeceaaf50450f44e7d5a1b9c9f438f96acdf9f73d43249f5",
+ "preloaded-images-k8s-v18-v1.37.0-cri-o-overlay-arm64.tar.lz4": "e163bf0d3a6e81d02ed643dce092e6c3e7ab8c8e4ade1927941a04983969e5d1",
+ "preloaded-images-k8s-v18-v1.37.0-docker-overlay2-amd64.tar.lz4": "c5bac0d148bf598a2e8f8a72e5c3a19ba5b5de1921bdf293c2fbcdcd09c1b1be",
+ "preloaded-images-k8s-v18-v1.37.0-docker-overlay2-arm64.tar.lz4": "4ed9c846c7957bef8a7d9955bfcdde7a61cef921fa8d3a903cc5409031db1262",
+ "preloaded-images-k8s-v18-v1.38.0-containerd-overlay2-amd64.tar.lz4": "f1c95fd394f8b31d1abf929526753872327253b9efe02aac9c0e5017524986ee",
+ "preloaded-images-k8s-v18-v1.38.0-containerd-overlay2-arm64.tar.lz4": "6a0d2deaf24829ce2ca3a02ba76c1017364567188a1b44737bc6f39be3b1dfed",
+ "preloaded-images-k8s-v18-v1.38.0-cri-o-overlay-amd64.tar.lz4": "740a67d63d36748af0f5785b3221f5f606adae81dda351ba61e0181beb205ba4",
+ "preloaded-images-k8s-v18-v1.38.0-cri-o-overlay-arm64.tar.lz4": "8041e9351d04bda795c869f7212b46bba73e97a283331d7d599686979b771b6e",
+ "preloaded-images-k8s-v18-v1.38.0-docker-overlay2-amd64.tar.lz4": "c2ef59e316802ecade5cc95e5f37d613d526524526e7cd5f471c957165c1e0ac",
+ "preloaded-images-k8s-v18-v1.38.0-docker-overlay2-arm64.tar.lz4": "a57f39e256d661f1449b1a39f00049f82945369246dca77a06881e47e28250f2"
+}

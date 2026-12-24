@@ -1,0 +1,19 @@
+Populates the specified folder with documentation in markdown about minikube
+
+Examples:
+minikube generate-docs --path <FOLDER_PATH>
+
+Options:
+    --code-path='':
+	The path on the file system where the error code docs in markdown need to be saved
+
+    --path='':
+	The path on the file system where the docs in markdown need to be saved
+
+    --test-path='':
+	The path on the file system where the testing docs in markdown need to be saved
+
+Usage:
+  minikube generate-docs [flags] [options]
+
+Use "minikube options" for a list of global command-line options (applies to all commands).

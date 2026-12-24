@@ -1,1 +1,134 @@
 # minikube-typescript
+
+[minikube](https://minikube.sigs.k8s.io) written in TypeScript. It runs local Kubernetes clusters in containers on Docker or
+Podman, from the command line or from your own Node.js code.
+
+The clusters are real: the node images, kubeadm and Kubernetes itself are those of minikube v1.39.0. The files on disk are
+the same too, so both programs can work on the same clusters.
+
+[Quick start](#quick-start) · [Library](#library) · [Clusters in tests](#clusters-in-tests) · [Requirements](#requirements) ·
+[Guides](#guides) · [Development](#development) · [License](#license)
+
+## Quick start
+
+```sh
+npm install --global minikube-typescript
+minikube-ts start
+minikube-ts kubectl -- get pods -A
+```
+
+The package is not on npm yet. Until it is, install it from the source, with Node.js 22.13 or newer:
+
+```sh
+git clone https://github.com/fallintoplace/minikube-typescript
+cd minikube-typescript
+npm ci
+npm run build
+npm install --global .
+```
+
+The first start downloads about 900 MB: the image of the nodes, and an archive with the images of Kubernetes. Other clusters
+of the same version then start without a network.
+
+Commands and options are those of minikube, so its [documentation](https://minikube.sigs.k8s.io/docs/) applies:
+
+```sh
+minikube-ts image build -t my-app .            # build inside the cluster; no registry needed
+minikube-ts kubectl -- create deployment my-app --image=my-app
+minikube-ts service my-app                     # open a service in the browser
+minikube-ts addons enable ingress
+minikube-ts node add
+minikube-ts stop
+minikube-ts delete
+```
+
+`minikube-ts completion --help` tells how to get completion for bash, zsh, fish and PowerShell.
+
+## Library
+
+```sh
+npm install minikube-typescript
+```
+
+```ts
+import { Minikube } from "minikube-typescript";
+
+const minikube = new Minikube();
+const cluster = await minikube.start({ name: "demo", nodes: 2, kubernetesVersion: "v1.37.0" });
+
+await cluster.images.build({ source: "./app", tag: "app:dev" });
+await cluster.apply(`
+apiVersion: v1
+kind: Pod
+metadata: { name: app, labels: { app: app } }
+spec: { containers: [{ name: app, image: "app:dev" }] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: app }
+spec: { selector: { app: app }, ports: [{ port: 80, targetPort: 8080 }] }
+`);
+
+{
+  await using app = await cluster.services.open("app", { wait: 60_000 });
+  console.log(await (await fetch(app.urls[0]!)).text());
+}
+
+console.log(await cluster.status());
+await cluster.delete();
+```
+
+No kubectl and no Docker client library is needed. `cluster.kubeconfig()` gives the text that any Kubernetes client reads.
+Everything else is in the [library guide](docs/library.md).
+
+## Clusters in tests
+
+A temporary cluster is deleted at the end of its block, also when a test fails. It has a name of its own and leaves the current
+context of your kubeconfig alone, so several can run side by side.
+
+```ts
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Minikube } from "minikube-typescript";
+
+test("the chart installs", async () => {
+  await using cluster = await new Minikube().startTemporary();
+  await cluster.kubectl(["create", "namespace", "shop"]);
+  const { stdout } = await cluster.kubectl(["get", "namespace", "shop", "-o", "jsonpath={.status.phase}"]);
+  assert.equal(stdout, "Active");
+});
+```
+
+## Requirements
+
+- Node.js 22.13 or newer
+- [Docker](https://docs.docker.com/engine/install/) 20.10 or newer, or [Podman](https://podman.io) 4.9 or newer
+- 2 CPUs and 2 GB of memory for the container engine
+
+Only container drivers are supported: `docker` and `podman`. Virtual machines (`kvm2`, `qemu2`, `hyperkit` and so on), `none` and
+`ssh` are not.
+
+## Guides
+
+- [Command line](docs/cli.md): what differs from the original, settings, exit codes
+- [Library](docs/library.md): clusters, nodes, images, services, progress, errors
+- [How it works](docs/architecture.md)
+
+## Development
+
+```sh
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run test:live
+```
+
+`npm test` needs no container engine: a stand-in for `docker` answers in its place. `npm run test:live` makes real clusters. It takes
+the settings that [test/live/common.ts](test/live/common.ts) describes.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
+
+This project is not part of the Kubernetes project. Kubernetes is a trademark of The Linux Foundation.

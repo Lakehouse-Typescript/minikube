@@ -1,0 +1,83 @@
+{
+  "name": "minikube-typescript",
+  "version": "0.1.0",
+  "description": "minikube in TypeScript: run real local Kubernetes clusters on Docker or Podman from Node.js, with a minikube-compatible CLI and a typed API",
+  "keywords": [
+    "minikube",
+    "kubernetes",
+    "k8s",
+    "docker",
+    "podman",
+    "kubeadm",
+    "local-cluster",
+    "typescript",
+    "testing"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fallintoplace/minikube-typescript.git"
+  },
+  "homepage": "https://github.com/fallintoplace/minikube-typescript#readme",
+  "bugs": {
+    "url": "https://github.com/fallintoplace/minikube-typescript/issues"
+  },
+  "type": "module",
+  "sideEffects": [
+    "./bin/minikube-ts.js",
+    "./dist/cli/run.js"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "bin": {
+    "minikube-ts": "bin/minikube-ts.js",
+    "minikube-typescript": "bin/minikube-ts.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "default": "./dist/errors.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "assets",
+    "bin",
+    "dist",
+    "docs",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "scripts": {
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint . && node scripts/check-error-codes.mjs",
+    "pretest": "npm run build",
+    "test": "tsx --test test/*.test.ts",
+    "test:live": "tsx --test --test-concurrency=1 test/live/*.live.ts",
+    "coverage": "tsx --test --experimental-test-coverage \"--test-coverage-include=src/**/*.ts\" test/*.test.ts",
+    "minikube-ts": "tsx src/cli/run.ts"
+  },
+  "dependencies": {
+    "yaml": "^2.8.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.13.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.76.0"
+  }
+}

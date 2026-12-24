@@ -1,0 +1,244 @@
+# Library
+
+```ts
+import { Minikube } from "minikube-typescript";
+
+const minikube = new Minikube();
+```
+
+`Minikube` makes and finds clusters. `Cluster` works with one of them. Neither keeps anything in memory: each call looks at the
+cluster as it is, so you can use the command line on the same cluster at the same time.
+
+- [Settings](#settings)
+- [Start, find and delete](#start-find-and-delete)
+- [Look at a cluster](#look-at-a-cluster)
+- [Kubernetes objects](#kubernetes-objects)
+- [Images](#images)
+- [Services](#services)
+- [Nodes and addons](#nodes-and-addons)
+- [Files and programs in a node](#files-and-programs-in-a-node)
+- [Progress](#progress)
+- [Cancel](#cancel)
+- [Errors](#errors)
+- [Test suites](#test-suites)
+
+## Settings
+
+```ts
+import { Minikube } from "minikube-typescript";
+
+const minikube = new Minikube({
+  home: "/var/tmp/clusters", // default: $MINIKUBE_HOME, else your home folder
+  kubeconfig: "/var/tmp/clusters/kubeconfig", // default: $KUBECONFIG, else ~/.kube/config
+  env: { ...process.env, DOCKER_HOST: "ssh://build@server" },
+});
+```
+
+## Start, find and delete
+
+```ts
+import { Minikube } from "minikube-typescript";
+
+const minikube = new Minikube();
+const cluster = await minikube.start({
+  name: "demo",
+  nodes: 3,
+  kubernetesVersion: "v1.37.0",
+  containerRuntime: "crio",
+  cpus: 4,
+  memory: "4g",
+  addons: ["metrics-server"],
+  extraConfig: ["kubelet.max-pods=150"],
+});
+
+const same = await minikube.cluster("demo"); // rejects when there is no such cluster
+const all = await minikube.clusters();
+
+await same.stop();
+await same.start({ kubernetesVersion: "v1.38.0" }); // an upgrade; everything else stays as it was
+await cluster.delete(); // false when it was gone already
+console.log(all.map(({ name }) => name));
+```
+
+`start` resolves when the cluster is ready to use. `minikube.download({ kubernetesVersion })` gets everything that a start needs, for
+a computer that has no network later.
+
+## Look at a cluster
+
+```ts
+import { Minikube } from "minikube-typescript";
+
+const cluster = await new Minikube().cluster("demo");
+const { condition, nodes } = await cluster.status();
+if (condition === "degraded") console.log(nodes.filter((node) => node.kubelet !== "running"));
+
+const { kubernetesVersion, containerRuntime } = await cluster.info();
+for (const { name, text } of await cluster.problems()) console.log(name, text);
+console.log(kubernetesVersion, containerRuntime);
+```
+
+`condition` is `running`, `paused`, `stopped`, `degraded` or `missing`.
+
+## Kubernetes objects
+
+`kubectl` runs in the cluster, in the version that fits. This computer needs none.
+
+```ts
+import { readFile } from "node:fs/promises";
+import { Minikube } from "minikube-typescript";
+
+const cluster = await new Minikube().cluster("demo");
+await cluster.apply(await readFile("deployment.yaml", "utf8"), { namespace: "shop" });
+await cluster.kubectl(["rollout", "status", "deployment/shop", "-n", "shop", "--timeout=60s"]);
+
+const { stdout } = await cluster.kubectl(["get", "pods", "-n", "shop", "-o", "json"]);
+const pods = JSON.parse(stdout) as { items: { metadata: { name: string } }[] };
+console.log(pods.items.map(({ metadata }) => metadata.name));
+```
+
+For a Kubernetes client, `connection()` gives the address and the certificates, and `kubeconfig()` the text of a file with both.
+
+## Images
+
+```ts
+import { Minikube } from "minikube-typescript";
+
+const { images } = await new Minikube().cluster("demo");
+await images.build({ source: ".", file: "deploy/Dockerfile", tag: "app:dev", onOutput: (chunk) => process.stdout.write(chunk) });
+await images.load("postgres:18"); // from Docker on this computer, or else from its registry
+await images.save("app:dev", "app.tar");
+```
+
+`build` and `load` give an image to all nodes. With `node: "m02"`, `build` works on that one only.
+
+Set `imagePullPolicy` to `Never` or `IfNotPresent` for images with the tag `latest`, or Kubernetes tries to download them.
+
+## Services
+
+```ts
+import { Minikube } from "minikube-typescript";
+
+const cluster = await new Minikube().cluster("demo");
+{
+  await using web = await cluster.services.open("web", { namespace: "shop", wait: 60_000 });
+  const page = await fetch(web.urls[0]!);
+  console.log(page.status);
+} // closed here
+
+await using tunnel = await cluster.tunnel({ bindAddress: "127.0.0.1" });
+console.log(tunnel.status);
+```
+
+`open` works for services of every type and on every operating system. Services of type NodePort also have a `url` in
+`cluster.services.list()` where the nodes can be reached directly, which is so on Linux.
+
+## Nodes and addons
+
+```ts
+import { Minikube } from "minikube-typescript";
+
+const cluster = await new Minikube().cluster("demo");
+const { name } = await cluster.nodes.add();
+await cluster.nodes.stop(name);
+await cluster.nodes.start("m02"); // name, short name or number
+await cluster.nodes.delete(name);
+
+await cluster.addons.enable("ingress");
+console.log((await cluster.addons.list()).filter(({ enabled }) => enabled));
+```
+
+`minikube.start({ ha: true })` makes three control planes behind one address.
+
+## Files and programs in a node
+
+```ts
+import { Minikube } from "minikube-typescript";
+
+const cluster = await new Minikube().cluster("demo");
+await cluster.writeFile("/etc/app/settings.json", "{}", { mode: 0o600 });
+const { status, stdout } = await cluster.exec(["ls", "/etc/app"], { node: "m02", allowFailure: true });
+console.log(status, stdout);
+
+await using mount = await cluster.mount({ source: "./data", target: "/data" });
+console.log(mount.target);
+```
+
+Arguments go to the program as they are; no shell reads them.
+
+## Progress
+
+```ts
+import { Minikube } from "minikube-typescript";
+
+const minikube = new Minikube({
+  onProgress: (event) => {
+    if (event.type === "step") console.log(`${event.index}/${event.total} ${event.message}`);
+    if (event.type === "download") console.log(`${event.artifact}: ${event.received} of ${event.total ?? "?"} bytes`);
+    if (event.type === "warning") console.warn(event.message);
+  },
+});
+await minikube.start({ name: "demo" });
+```
+
+The library itself prints nothing.
+
+## Cancel
+
+Every operation takes a `signal`, and the constructor takes one for all operations.
+
+```ts
+import { Minikube, isMinikubeError } from "minikube-typescript";
+
+const minikube = new Minikube();
+try {
+  await minikube.start({ name: "demo", signal: AbortSignal.timeout(180_000) });
+} catch (error) {
+  if (!isMinikubeError(error, "MK_INTERRUPTED")) throw error;
+  await minikube.delete("demo");
+}
+```
+
+## Errors
+
+Everything that goes wrong is a `MinikubeError` with a `code`, which stays the same between versions, a message, often an `advice`,
+and the `exitCode` that the command line would end with.
+
+```ts
+import { CommandError, Minikube, isMinikubeError } from "minikube-typescript";
+
+const minikube = new Minikube();
+try {
+  const cluster = await minikube.cluster("demo");
+  await cluster.kubectl(["get", "pod", "nope"]);
+} catch (error) {
+  if (error instanceof CommandError) console.error(error.status, error.stderr);
+  else if (isMinikubeError(error, "MK_USAGE_NO_PROFILE", "GUEST_NOT_RUNNING")) console.error(error.message, error.advice);
+  else throw error;
+}
+```
+
+`ERRORS` describes all codes.
+
+## Test suites
+
+Making a cluster takes a while, so a test suite usually shares one and gives each test a namespace of its own.
+
+```ts
+import { after, before, describe, it } from "node:test";
+import { Minikube, type TemporaryCluster } from "minikube-typescript";
+
+describe("the operator", () => {
+  let cluster: TemporaryCluster;
+  before(async () => {
+    cluster = await new Minikube().startTemporary();
+    await cluster.images.build({ source: ".", tag: "operator:test" });
+  });
+  after(() => cluster[Symbol.asyncDispose]());
+
+  it("runs", async () => {
+    await cluster.kubectl(["create", "namespace", "one"]);
+  });
+});
+```
+
+On GitHub Actions this works on the `ubuntu` runners without further steps. Keep `~/.minikube/cache` between runs to save the download.

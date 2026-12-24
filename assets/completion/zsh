@@ -1,0 +1,26 @@
+#compdef minikube-ts minikube-typescript
+# zsh completion for minikube-typescript
+_minikube_ts() {
+  local -a lines found
+  local line
+  lines=("${(@f)$("${(Q)words[1]}" __complete "${(@Q)words[2,CURRENT]}" 2>/dev/null)}")
+  local directive="${lines[-1]}"
+  for line in "${(@)lines[1,-2]}"; do
+    if [[ "$line" == *$'\t'* ]]; then
+      found+=("${${line%%$'\t'*}//:/\\:}:${line#*$'\t'}")
+    else
+      found+=("${line//:/\\:}")
+    fi
+  done
+  [[ "$PREFIX" == -*=* ]] && compset -P 1 '*='
+  if (( ${#found} )); then
+    _describe 'minikube' found
+  elif [[ "$directive" == ":0" ]]; then
+    _files
+  fi
+}
+if [[ "$funcstack[1]" == "_minikube_ts" ]]; then
+  _minikube_ts "$@"
+else
+  compdef _minikube_ts minikube-ts minikube-typescript
+fi

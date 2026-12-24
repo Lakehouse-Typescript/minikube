@@ -1,0 +1,15 @@
+# powershell completion for minikube-typescript
+Register-ArgumentCompleter -Native -CommandName minikube-ts, minikube-typescript -ScriptBlock {
+    param($WordToComplete, $CommandAst, $CursorPosition)
+    $words = @($CommandAst.CommandElements | Where-Object { $_.Extent.EndOffset -le $CursorPosition } | ForEach-Object { "$_" })
+    $program, $rest = $words
+    $rest = @($rest | Where-Object { $_ -ne $null })
+    # Older versions drop empty arguments.
+    if ($WordToComplete -eq "") { $rest += if ($PSNativeCommandArgumentPassing -and $PSNativeCommandArgumentPassing -ne 'Legacy') { '' } else { '""' } }
+    $lead = if ($WordToComplete -match '^(-[^=]*=)') { $Matches[1] } else { "" }
+    & $program __complete @rest 2>$null | Where-Object { $_ -notmatch '^:\d+$' } | ForEach-Object {
+        $value, $description = $_ -split "`t", 2
+        if (-not $description) { $description = $value }
+        [System.Management.Automation.CompletionResult]::new("$lead$value", $value, 'ParameterValue', $description)
+    }
+}

@@ -1,0 +1,6 @@
+Show a list of global command-line options (applies to all commands).
+
+Usage:
+  minikube options [flags] [options]
+
+Use "minikube options" for a list of global command-line options (applies to all commands).

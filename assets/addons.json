@@ -1,0 +1,1210 @@
+{
+ "ambassador": {
+  "maintainer": "3rd party (Ambassador)",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/ambassador/",
+  "default": false,
+  "files": [
+   {
+    "source": "ambassador/ambassador-operator-crds.yaml",
+    "target": "/etc/kubernetes/addons/ambassador-operator-crds.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "ambassador/ambassador-operator.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/ambassador-operator.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "ambassador/ambassadorinstallation.yaml",
+    "target": "/etc/kubernetes/addons/ambassadorinstallation.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {
+   "AmbassadorOperator": "datawire/ambassador-operator:v1.2.3@sha256:492f33e0828a371aa23331d75c11c251b21499e31287f026269e3f6ec6da34ed"
+  },
+  "registries": {
+   "AmbassadorOperator": "quay.io"
+  }
+ },
+ "amd-gpu-device-plugin": {
+  "maintainer": "3rd party (AMD)",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/tutorials/amd/",
+  "default": false,
+  "files": [
+   {
+    "source": "gpu/amd-gpu-device-plugin.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/amd-gpu-device-plugin.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "AmdDevicePlugin": "rocm/k8s-device-plugin:1.25.2.8@sha256:f3835498cf2274e0a07c32b38c166c05a876f8eb776d756cc06805e599a3ba5f"
+  },
+  "registries": {
+   "AmdDevicePlugin": "docker.io"
+  }
+ },
+ "auto-pause": {
+  "maintainer": "minikube",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "auto-pause/auto-pause.yaml",
+    "target": "/etc/kubernetes/addons/auto-pause.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "auto-pause/auto-pause-hook.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/auto-pause-hook.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "auto-pause/haproxy.cfg.tmpl",
+    "target": "/var/lib/minikube/haproxy.cfg",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "auto-pause/unpause.lua",
+    "target": "/var/lib/minikube/unpause.lua",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "auto-pause/auto-pause.service.tmpl",
+    "target": "/etc/systemd/system//auto-pause.service",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "AutoPauseHook": "k8s-minikube/auto-pause-hook:v0.0.5@sha256:d613ed2c891882b602b5aca668e92d4606a1b3832d96750ab25804de15929522"
+  },
+  "registries": {
+   "AutoPauseHook": "gcr.io"
+  }
+ },
+ "cloud-spanner": {
+  "maintainer": "Google",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/cloud-spanner/",
+  "default": false,
+  "files": [
+   {
+    "source": "cloud-spanner/deployment.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/deployment.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "CloudSpanner": "cloud-spanner-emulator/emulator:1.5.56@sha256:18a56fd557011e50e1733a9232e8d17ec9bdd7e51f6cf7660f14c234479f4f36"
+  },
+  "registries": {
+   "CloudSpanner": "gcr.io"
+  }
+ },
+ "csi-hostpath-driver": {
+  "maintainer": "Kubernetes",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/tutorials/volume_snapshots_and_csi/",
+  "default": false,
+  "files": [
+   {
+    "source": "csi-hostpath-driver/rbac/rbac-external-attacher.yaml",
+    "target": "/etc/kubernetes/addons/rbac-external-attacher.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "csi-hostpath-driver/rbac/rbac-hostpath.yaml",
+    "target": "/etc/kubernetes/addons/rbac-hostpath.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "csi-hostpath-driver/rbac/rbac-external-health-monitor-controller.yaml",
+    "target": "/etc/kubernetes/addons/rbac-external-health-monitor-controller.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "csi-hostpath-driver/rbac/rbac-external-provisioner.yaml",
+    "target": "/etc/kubernetes/addons/rbac-external-provisioner.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "csi-hostpath-driver/rbac/rbac-external-resizer.yaml",
+    "target": "/etc/kubernetes/addons/rbac-external-resizer.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "csi-hostpath-driver/rbac/rbac-external-snapshotter.yaml",
+    "target": "/etc/kubernetes/addons/rbac-external-snapshotter.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "csi-hostpath-driver/deploy/csi-hostpath-attacher.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/csi-hostpath-attacher.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "csi-hostpath-driver/deploy/csi-hostpath-driverinfo.yaml",
+    "target": "/etc/kubernetes/addons/csi-hostpath-driverinfo.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "csi-hostpath-driver/deploy/csi-hostpath-plugin.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/csi-hostpath-plugin.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "csi-hostpath-driver/deploy/csi-hostpath-resizer.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/csi-hostpath-resizer.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "csi-hostpath-driver/deploy/csi-hostpath-storageclass.yaml",
+    "target": "/etc/kubernetes/addons/csi-hostpath-storageclass.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {
+   "Attacher": "sig-storage/csi-attacher:v4.0.0@sha256:9a685020911e2725ad019dbce6e4a5ab93d51e3d4557f115e64343345e05781b",
+   "HostMonitorController": "sig-storage/csi-external-health-monitor-controller:v0.7.0@sha256:80b9ba94aa2afe24553d69bd165a6a51552d1582d68618ec00d3b804a7d9193c",
+   "HostPathPlugin": "sig-storage/hostpathplugin:v1.9.0@sha256:92257881c1d6493cf18299a24af42330f891166560047902b8d431fb66b01af5",
+   "LivenessProbe": "sig-storage/livenessprobe:v2.8.0@sha256:cacee2b5c36dd59d4c7e8469c05c9e4ef53ecb2df9025fa8c10cdaf61bce62f0",
+   "NodeDriverRegistrar": "sig-storage/csi-node-driver-registrar:v2.6.0@sha256:f1c25991bac2fbb7f5fcf91ed9438df31e30edee6bed5a780464238aa09ad24c",
+   "Provisioner": "sig-storage/csi-provisioner:v3.3.0@sha256:ee3b525d5b89db99da3b8eb521d9cd90cb6e9ef0fbb651e98bb37be78d36b5b8",
+   "Resizer": "sig-storage/csi-resizer:v1.6.0@sha256:425d8f1b769398127767b06ed97ce62578a3179bcb99809ce93a1649e025ffe7",
+   "Snapshotter": "sig-storage/csi-snapshotter:v6.1.0@sha256:291334908ddf71a4661fd7f6d9d97274de8a5378a2b6fdfeb2ce73414a34f82f"
+  },
+  "registries": {
+   "Attacher": "registry.k8s.io",
+   "HostMonitorController": "registry.k8s.io",
+   "HostPathPlugin": "registry.k8s.io",
+   "LivenessProbe": "registry.k8s.io",
+   "NodeDriverRegistrar": "registry.k8s.io",
+   "Provisioner": "registry.k8s.io",
+   "Resizer": "registry.k8s.io",
+   "Snapshotter": "registry.k8s.io"
+  }
+ },
+ "dashboard": {
+  "maintainer": "Kubernetes",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/dashboard/",
+  "default": false,
+  "files": [
+   {
+    "source": "dashboard/dashboard-ns.yaml",
+    "target": "/etc/kubernetes/addons/dashboard-ns.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "dashboard/dashboard-clusterrole.yaml",
+    "target": "/etc/kubernetes/addons/dashboard-clusterrole.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "dashboard/dashboard-clusterrolebinding.yaml",
+    "target": "/etc/kubernetes/addons/dashboard-clusterrolebinding.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "dashboard/dashboard-configmap.yaml",
+    "target": "/etc/kubernetes/addons/dashboard-configmap.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "dashboard/dashboard-dp.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/dashboard-dp.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "dashboard/dashboard-role.yaml",
+    "target": "/etc/kubernetes/addons/dashboard-role.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "dashboard/dashboard-rolebinding.yaml",
+    "target": "/etc/kubernetes/addons/dashboard-rolebinding.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "dashboard/dashboard-sa.yaml",
+    "target": "/etc/kubernetes/addons/dashboard-sa.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "dashboard/dashboard-secret.yaml",
+    "target": "/etc/kubernetes/addons/dashboard-secret.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "dashboard/dashboard-svc.yaml",
+    "target": "/etc/kubernetes/addons/dashboard-svc.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {
+   "Dashboard": "kubernetesui/dashboard:v2.7.0@sha256:2e500d29e9d5f4a086b908eb8dfe7ecac57d2ab09d65b24f588b1d449841ef93",
+   "MetricsScraper": "kubernetesui/metrics-scraper:v1.0.8@sha256:76049887f07a0476dc93efc2d3569b9529bf982b22d29f356092ce206e98765c"
+  },
+  "registries": {
+   "Dashboard": "docker.io",
+   "MetricsScraper": "docker.io"
+  }
+ },
+ "default-storageclass": {
+  "maintainer": "Kubernetes",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/persistent_volumes/",
+  "default": true,
+  "files": [
+   {
+    "source": "storageclass/storageclass.yaml",
+    "target": "/etc/kubernetes/addons/storageclass.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {},
+  "registries": {}
+ },
+ "efk": {
+  "maintainer": "3rd party (Elastic)",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "efk/elasticsearch-rc.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/elasticsearch-rc.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "efk/elasticsearch-svc.yaml",
+    "target": "/etc/kubernetes/addons/elasticsearch-svc.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "efk/fluentd-es-rc.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/fluentd-es-rc.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "efk/fluentd-es-configmap.yaml",
+    "target": "/etc/kubernetes/addons/fluentd-es-configmap.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "efk/kibana-rc.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/kibana-rc.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "efk/kibana-svc.yaml",
+    "target": "/etc/kubernetes/addons/kibana-svc.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {
+   "Alpine": "alpine:3.6@sha256:66790a2b79e1ea3e1dabac43990c54aca5d1ddf268d9a5a0285e4167c8b24475",
+   "Elasticsearch": "elasticsearch:v5.6.2@sha256:7e95b32a7a2aad0c0db5c881e4a1ce8b7e53236144ae9d9cfb5fbe5608af4ab2",
+   "FluentdElasticsearch": "fluentd-elasticsearch:v2.0.2@sha256:d0480bbf2d0de2344036fa3f7034cf7b4b98025a89c71d7f1f1845ac0e7d5a97",
+   "Kibana": "kibana/kibana:5.6.2@sha256:cd948a9bda4622f1437afc4a3e78be6c8c25fc62f40aa0376f3d690f2436568f"
+  },
+  "registries": {
+   "Alpine": "docker.io",
+   "Elasticsearch": "registry.k8s.io",
+   "FluentdElasticsearch": "registry.k8s.io",
+   "Kibana": "docker.elastic.co"
+  }
+ },
+ "freshpod": {
+  "maintainer": "Google",
+  "verifiedMaintainer": "",
+  "docs": "https://github.com/GoogleCloudPlatform/freshpod",
+  "default": false,
+  "files": [
+   {
+    "source": "freshpod/freshpod-rc.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/freshpod-rc.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "FreshPod": "google-samples/freshpod:v0.0.1@sha256:b9efde5b509da3fd2959519c4147b653d0c5cefe8a00314e2888e35ecbcb46f9"
+  },
+  "registries": {
+   "FreshPod": "gcr.io"
+  }
+ },
+ "gcp-auth": {
+  "maintainer": "Google",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/gcp-auth/",
+  "default": false,
+  "files": [
+   {
+    "source": "gcp-auth/gcp-auth-ns.yaml",
+    "target": "/etc/kubernetes/addons/gcp-auth-ns.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "gcp-auth/gcp-auth-service.yaml",
+    "target": "/etc/kubernetes/addons/gcp-auth-service.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "gcp-auth/gcp-auth-webhook.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/gcp-auth-webhook.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "GCPAuthWebhook": "k8s-minikube/gcp-auth-webhook:v0.1.3@sha256:94f0c448171b974aab7b4a96d00feb5799b1d69827a738a4f8b4b30c17fb74e7",
+   "KubeWebhookCertgen": "ingress-nginx/kube-webhook-certgen:v1.6.9@sha256:01038e7de14b78d702d2849c3aad72fd25903c4765af63cf16aa3398f5d5f2dd"
+  },
+  "registries": {
+   "GCPAuthWebhook": "gcr.io",
+   "KubeWebhookCertgen": "registry.k8s.io"
+  }
+ },
+ "gvisor": {
+  "maintainer": "minikube",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/gvisor/",
+  "default": false,
+  "files": [
+   {
+    "source": "gvisor/gvisor-pod.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/gvisor-pod.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "gvisor/gvisor-runtimeclass.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/gvisor-runtimeclass.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "GvisorAddon": "minikube/gvisor:v0.0.4@sha256:0f389d92114b6342bcdb971fc8e89e9d60683d49aa5e31b89d744ec420196fd9"
+  },
+  "registries": {
+   "GvisorAddon": "registry.k8s.io"
+  }
+ },
+ "headlamp": {
+  "maintainer": "3rd party (kinvolk.io)",
+  "verifiedMaintainer": "yolossn",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/headlamp/",
+  "default": false,
+  "files": [
+   {
+    "source": "headlamp/headlamp-namespace.yaml",
+    "target": "/etc/kubernetes/addons/headlamp-namespace.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "headlamp/headlamp-service.yaml",
+    "target": "/etc/kubernetes/addons/headlamp-service.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "headlamp/headlamp-deployment.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/headlamp-deployment.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "headlamp/headlamp-serviceaccount.yaml",
+    "target": "/etc/kubernetes/addons/headlamp-serviceaccount.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "headlamp/headlamp-clusterrolebinding.yaml",
+    "target": "/etc/kubernetes/addons/headlamp-clusterrolebinding.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {
+   "Headlamp": "headlamp-k8s/headlamp:v0.45.0@sha256:db3f0e0fc58d358d41daa3fe7fc852437552c7ee873c3645470f7b86a8e0db49"
+  },
+  "registries": {
+   "Headlamp": "ghcr.io"
+  }
+ },
+ "inaccel": {
+  "maintainer": "3rd party (InAccel [info@inaccel.com])",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "inaccel/fpga-operator.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/fpga-operator.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "Helm3": "alpine/helm:3.9.0@sha256:9f4bf4d24241f983910550b1fe8688571cd684046500abe58cef14308f9cb19e"
+  },
+  "registries": {
+   "Helm3": "docker.io"
+  }
+ },
+ "ingress": {
+  "maintainer": "Kubernetes",
+  "verifiedMaintainer": "",
+  "docs": "https://github.com/kubernetes/ingress-nginx",
+  "default": false,
+  "files": [
+   {
+    "source": "ingress/ingress-deploy.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/ingress-deploy.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "IngressController": "ingress-nginx/controller:v1.15.1@sha256:594ceea76b01c592858f803f9ff4d2cb40542cae2060410b2c95f75907d659e1",
+   "KubeWebhookCertgenCreate": "ingress-nginx/kube-webhook-certgen:v1.6.9@sha256:01038e7de14b78d702d2849c3aad72fd25903c4765af63cf16aa3398f5d5f2dd",
+   "KubeWebhookCertgenPatch": "ingress-nginx/kube-webhook-certgen:v1.6.9@sha256:01038e7de14b78d702d2849c3aad72fd25903c4765af63cf16aa3398f5d5f2dd"
+  },
+  "registries": {
+   "IngressController": "registry.k8s.io",
+   "KubeWebhookCertgenCreate": "registry.k8s.io",
+   "KubeWebhookCertgenPatch": "registry.k8s.io"
+  }
+ },
+ "ingress-dns": {
+  "maintainer": "minikube",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/ingress-dns/",
+  "default": false,
+  "files": [
+   {
+    "source": "ingress-dns/ingress-dns-pod.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/ingress-dns-pod.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "IngressDNS": "kicbase/minikube-ingress-dns:0.0.4@sha256:d7c3fd25a0ea8fa62d4096eda202b3fc69d994b01ed6ab431def629f16ba1a89"
+  },
+  "registries": {
+   "IngressDNS": "docker.io"
+  }
+ },
+ "inspektor-gadget": {
+  "maintainer": "3rd party (inspektor-gadget.io)",
+  "verifiedMaintainer": "https://github.com/orgs/inspektor-gadget/people",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/inspektor-gadget/",
+  "default": false,
+  "files": [
+   {
+    "source": "inspektor-gadget/ig-deployment.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/ig-deployment.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "InspektorGadget": "inspektor-gadget/inspektor-gadget:v0.55.1@sha256:537dcc61c26922a1d8a2a4ce1cf207705fd03daabd495f345d61857c1be2a032"
+  },
+  "registries": {
+   "InspektorGadget": "ghcr.io"
+  }
+ },
+ "istio": {
+  "maintainer": "3rd party (Istio)",
+  "verifiedMaintainer": "",
+  "docs": "https://istio.io/latest/docs/setup/platform-setup/minikube/",
+  "default": false,
+  "files": [
+   {
+    "source": "istio/istio-default-profile.yaml",
+    "target": "/etc/kubernetes/addons/istio-default-profile.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {},
+  "registries": {}
+ },
+ "istio-provisioner": {
+  "maintainer": "3rd party (Istio)",
+  "verifiedMaintainer": "",
+  "docs": "https://istio.io/latest/docs/setup/platform-setup/minikube/",
+  "default": false,
+  "files": [
+   {
+    "source": "istio-provisioner/istio-operator.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/istio-operator.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "IstioOperator": "istio/operator:1.23.3@sha256:fcdc8f506f6b19b8265e6c8c28fa3d1c2f5b9069ad8ea6e1d8b353b233ec3079"
+  },
+  "registries": {
+   "IstioOperator": "docker.io"
+  }
+ },
+ "kong": {
+  "maintainer": "3rd party (Kong HQ)",
+  "verifiedMaintainer": "@gAmUssA",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/kong-ingress/",
+  "default": false,
+  "files": [
+   {
+    "source": "kong/kong-ingress-controller.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/kong-ingress-controller.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "Kong": "kong:3@sha256:2a8cf3b110cdaba1cb00adc665b8635ed1fc75c907f7a4298613c68e4976de0a",
+   "KongIngress": "kong/kubernetes-ingress-controller:3.5.13@sha256:979f12864a13031545d58623d17af7a071b417396fbb3928a169d897b056b68f"
+  },
+  "registries": {
+   "Kong": "docker.io",
+   "KongIngress": "docker.io"
+  }
+ },
+ "kubeflow": {
+  "maintainer": "3rd party",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "kubeflow/kubeflow.yaml",
+    "target": "/etc/kubernetes/addons/kubeflow.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {},
+  "registries": {}
+ },
+ "kubetail": {
+  "maintainer": "3rd party (kubetail.com)",
+  "verifiedMaintainer": "amorey",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/kubetail/",
+  "default": false,
+  "files": [
+   {
+    "source": "kubetail/kubetail-namespace.yaml",
+    "target": "/etc/kubernetes/addons/kubetail-namespace.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "kubetail/kubetail-dashboard.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/kubetail-dashboard.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "kubetail/kubetail-cluster-api.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/kubetail-cluster-api.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "kubetail/kubetail-cluster-agent.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/kubetail-cluster-agent.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "kubetail/kubetail-cli.yaml",
+    "target": "/etc/kubernetes/addons/kubetail-cli.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {
+   "KubetailClusterAPI": "kubetail/kubetail-cluster-api:0.4.2@sha256:67ebae5543164147d21045bff3f77607914b9408d82526866a90c664814b7316",
+   "KubetailClusterAgent": "kubetail/kubetail-cluster-agent:0.4.2@sha256:09f72d4ae63ed6e105298a2a72d276f97a2c9954e2adaffe18389fc1a02353bf",
+   "KubetailDashboard": "kubetail/kubetail-dashboard:0.6.3@sha256:0350addb95c0b135422cf766ef7ed31dd110b1fb87aa74a600fc10508c782cfa"
+  },
+  "registries": {
+   "Kubetail": "docker.io"
+  }
+ },
+ "kubevirt": {
+  "maintainer": "3rd party (KubeVirt)",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/kubevirt/",
+  "default": false,
+  "files": [
+   {
+    "source": "kubevirt/pod.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/pod.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "Kubectl": "bitnami/kubectl:latest"
+  },
+  "registries": {
+   "Kubectl": "docker.io"
+  }
+ },
+ "logviewer": {
+  "maintainer": "3rd party (unknown)",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "logviewer/logviewer-dp-and-svc.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/logviewer-dp-and-svc.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "logviewer/logviewer-rbac.yaml",
+    "target": "/etc/kubernetes/addons/logviewer-rbac.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {
+   "LogViewer": "ivans3/minikube-log-viewer:latest@sha256:75854f45305cc47d17b04c6c588fa60777391761f951e3a34161ddf1f1b06405"
+  },
+  "registries": {
+   "LogViewer": "docker.io"
+  }
+ },
+ "metallb": {
+  "maintainer": "3rd party (MetalLB)",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "metallb/metallb.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/metallb.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "metallb/metallb-config.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/metallb-config.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "Controller": "metallb/controller:v0.9.6@sha256:6932cf255dd7f06f550c7f106b9a206be95f847ab8cb77aafac7acd27def0b00",
+   "Speaker": "metallb/speaker:v0.9.6@sha256:7a400205b4986acd3d2ff32c29929682b8ff8d830837aff74f787c757176fa9f"
+  },
+  "registries": {
+   "Controller": "quay.io",
+   "Speaker": "quay.io"
+  }
+ },
+ "metrics-server": {
+  "maintainer": "Kubernetes",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "metrics-server/metrics-apiservice.yaml",
+    "target": "/etc/kubernetes/addons/metrics-apiservice.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "metrics-server/metrics-server-deployment.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/metrics-server-deployment.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "metrics-server/metrics-server-rbac.yaml",
+    "target": "/etc/kubernetes/addons/metrics-server-rbac.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "metrics-server/metrics-server-service.yaml",
+    "target": "/etc/kubernetes/addons/metrics-server-service.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {
+   "MetricsServer": "metrics-server/metrics-server:v0.9.0@sha256:d9862115e7c7881280d3d75ca26bda8ffc0fc213315979575bf23ce9826205c0"
+  },
+  "registries": {
+   "MetricsServer": "registry.k8s.io"
+  }
+ },
+ "nvidia-device-plugin": {
+  "maintainer": "3rd party (NVIDIA)",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/tutorials/nvidia/",
+  "default": false,
+  "files": [
+   {
+    "source": "nvidia-device-plugin/nvidia-device-plugin.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/nvidia-device-plugin.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "NvidiaDevicePlugin": "nvidia/k8s-device-plugin:v0.20.0@sha256:a61ba9fd8efb82f3a79f877f7580e02c1e8e7593f62473644bc9c79e315c3312"
+  },
+  "registries": {
+   "NvidiaDevicePlugin": "nvcr.io"
+  }
+ },
+ "nvidia-driver-installer": {
+  "maintainer": "3rd party (NVIDIA)",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/tutorials/nvidia/",
+  "default": false,
+  "files": [
+   {
+    "source": "gpu/nvidia-driver-installer.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/nvidia-driver-installer.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "NvidiaDriverInstaller": "minikube-nvidia-driver-installer:e2d9b43228decf5d6f7dce3f0a85d390f138fa01",
+   "Pause": "pause:2.0@sha256:9ce5316f9752b8347484ab0f6778573af15524124d52b93230b9a0dcc987e73e"
+  },
+  "registries": {
+   "NvidiaDriverInstaller": "registry.k8s.io",
+   "Pause": "registry.k8s.io"
+  }
+ },
+ "nvidia-gpu-device-plugin": {
+  "maintainer": "3rd party (NVIDIA)",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/tutorials/nvidia/",
+  "default": false,
+  "files": [
+   {
+    "source": "gpu/nvidia-gpu-device-plugin.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/nvidia-gpu-device-plugin.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "NvidiaDevicePlugin": "nvidia-gpu-device-plugin@sha256:4b036e8844920336fa48f36edeb7d4398f426d6a934ba022848deed2edbf09aa"
+  },
+  "registries": {
+   "NvidiaDevicePlugin": "registry.k8s.io"
+  }
+ },
+ "olm": {
+  "maintainer": "3rd party (Operator Framework)",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "olm/crds.yaml",
+    "target": "/etc/kubernetes/addons/crds.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "olm/olm.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/olm.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "OLM": "operator-framework/olm@sha256:e74b2ac57963c7f3ba19122a8c31c9f2a0deb3c0c5cac9e5323ccffd0ca198ed",
+   "UpstreamCommunityOperators": "operatorhubio/catalog@sha256:e08a1cd21fe72dd1be92be738b4bf1515298206dac5479c17a4b3ed119e30bd4"
+  },
+  "registries": {
+   "OLM": "quay.io",
+   "UpstreamCommunityOperators": "quay.io"
+  }
+ },
+ "pod-security-policy": {
+  "maintainer": "3rd party (unknown)",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "pod-security-policy/pod-security-policy.yaml",
+    "target": "/etc/kubernetes/addons/pod-security-policy.yaml",
+    "mode": "0640",
+    "template": false
+   }
+  ],
+  "images": {},
+  "registries": {}
+ },
+ "portainer": {
+  "maintainer": "3rd party (Portainer.io)",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "portainer/portainer.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/portainer.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "Portainer": "portainer/portainer-ce:2.27.7@sha256:1b4759b6fd66cec0a6c02c780529d67e8dd0788a4fbd5b541f172daffdf991b9"
+  },
+  "registries": {
+   "Portainer": "docker.io"
+  }
+ },
+ "registry": {
+  "maintainer": "minikube",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "registry/registry-rc.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/registry-rc.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "registry/registry-svc.yaml",
+    "target": "/etc/kubernetes/addons/registry-svc.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "registry/registry-proxy.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/registry-proxy.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "KubeRegistryProxy": "minikube/kube-registry-proxy:v0.0.11@sha256:e321acf067df0a78fba3ff97748c10029ca2c413c5b7207e4ca000c62fcdac93",
+   "Registry": "registry:3@sha256:1be55279f18a2fe1a74edf2664cac61c1bea305b7b4642dab412e7affdcb3e33"
+  },
+  "registries": {
+   "KubeRegistryProxy": "registry.k8s.io",
+   "Registry": "docker.io"
+  }
+ },
+ "registry-aliases": {
+  "maintainer": "3rd party (unknown)",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "registry-aliases/registry-aliases-sa.yaml",
+    "target": "/etc/kubernetes/addons/registry-aliases-sa.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "registry-aliases/registry-aliases-sa-crb.yaml",
+    "target": "/etc/kubernetes/addons/registry-aliases-sa-crb.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "registry-aliases/registry-aliases-config.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/registry-aliases-config.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "registry-aliases/node-etc-hosts-update.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/node-etc-hosts-update.yaml",
+    "mode": "0640",
+    "template": true
+   },
+   {
+    "source": "registry-aliases/patch-coredns-job.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/patch-coredns-job.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "Alpine": "alpine:3.11@sha256:0bd0e9e03a022c3b0226667621da84fc9bf562a9056130424b5bfbd8bcb0397f",
+   "CoreDNSPatcher": "rhdevelopers/core-dns-patcher@sha256:9220ff32f690c3d889a52afb59ca6fcbbdbd99e5370550cc6fd249adea8ed0a9",
+   "Pause": "google_containers/pause:3.1@sha256:f78411e19d84a252e53bff71a4407a5686c46983a2c2eeed83929b888179acea"
+  },
+  "registries": {
+   "Alpine": "docker.io",
+   "CoreDNSPatcher": "quay.io",
+   "Pause": "gcr.io"
+  }
+ },
+ "registry-creds": {
+  "maintainer": "3rd party (UPMC Enterprises)",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/registry/",
+  "default": false,
+  "files": [
+   {
+    "source": "registry-creds/registry-creds-rc.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/registry-creds-rc.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "RegistryCreds": "upmcenterprises/registry-creds:1.10@sha256:93a633d4f2b76a1c66bf19c664dbddc56093a543de6d54320f19f585ccd7d605"
+  },
+  "registries": {
+   "RegistryCreds": "docker.io"
+  }
+ },
+ "storage-provisioner": {
+  "maintainer": "minikube",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": true,
+  "files": [
+   {
+    "source": "storage-provisioner/storage-provisioner.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/storage-provisioner.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "StorageProvisioner": "k8s-minikube/storage-provisioner:v5"
+  },
+  "registries": {
+   "StorageProvisioner": "gcr.io"
+  }
+ },
+ "storage-provisioner-rancher": {
+  "maintainer": "3rd party (Rancher)",
+  "verifiedMaintainer": "",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "storage-provisioner-rancher/storage-provisioner-rancher.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/storage-provisioner-rancher.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "Helper": "busybox:stable@sha256:3fbc632167424a6d997e74f52b878d7cc478225cffac6bc977eedfe51c7f4e79",
+   "LocalPathProvisioner": "rancher/local-path-provisioner:v0.0.22@sha256:e34c88ae0affb1cdefbb874140d6339d4a27ec4ee420ae8199cd839997b05246"
+  },
+  "registries": {
+   "Helper": "docker.io",
+   "LocalPathProvisioner": "docker.io"
+  }
+ },
+ "traefik": {
+  "maintainer": "3rd party (Traefik Labs)",
+  "verifiedMaintainer": "traefik",
+  "docs": "https://doc.traefik.io/traefik/",
+  "default": false,
+  "files": [],
+  "images": {},
+  "registries": {},
+  "helm": {
+   "name": "traefik",
+   "repo": "oci://ghcr.io/traefik/helm/traefik",
+   "namespace": "kube-system",
+   "values": [
+    "api.insecure=true",
+    "ingressClass.isDefaultClass=true",
+    "ports.web.hostPort=80",
+    "ports.websecure.hostPort=443",
+    "ports.traefik.expose.default=true",
+    "service.labels.kubernetes\\.io/minikube-addons-endpoint=traefik"
+   ]
+  }
+ },
+ "volcano": {
+  "maintainer": "third-party (volcano)",
+  "verifiedMaintainer": "hwdef",
+  "docs": "",
+  "default": false,
+  "files": [
+   {
+    "source": "volcano/volcano-development.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/volcano-deployment.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "vc_controller_manager": "volcanosh/vc-controller-manager:v1.15.1@sha256:555245dd5c73524dee627ad0c2e308c9dd95af234df791d11e6bcdfa2f33a4ef",
+   "vc_scheduler": "volcanosh/vc-scheduler:v1.15.1@sha256:e79dc85279b5fd2c5e431571b4683f819ff0dfeacdf230fca49e6ce1f4509ae1",
+   "vc_webhook_manager": "volcanosh/vc-webhook-manager:v1.15.1@sha256:569e3671b6d9619c175062e6d3e82bfe3bb4bc3628b36347406ccc07f10fe12c"
+  },
+  "registries": {
+   "vc_controller_manager": "docker.io",
+   "vc_scheduler": "docker.io",
+   "vc_webhook_manager": "docker.io"
+  }
+ },
+ "volumesnapshots": {
+  "maintainer": "Kubernetes",
+  "verifiedMaintainer": "",
+  "docs": "https://minikube.sigs.k8s.io/docs/tutorials/volume_snapshots_and_csi/",
+  "default": false,
+  "files": [
+   {
+    "source": "volumesnapshots/csi-hostpath-snapshotclass.yaml",
+    "target": "/etc/kubernetes/addons/csi-hostpath-snapshotclass.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "volumesnapshots/snapshot.storage.k8s.io_volumesnapshotclasses.yaml",
+    "target": "/etc/kubernetes/addons/snapshot.storage.k8s.io_volumesnapshotclasses.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "volumesnapshots/snapshot.storage.k8s.io_volumesnapshotcontents.yaml",
+    "target": "/etc/kubernetes/addons/snapshot.storage.k8s.io_volumesnapshotcontents.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "volumesnapshots/snapshot.storage.k8s.io_volumesnapshots.yaml",
+    "target": "/etc/kubernetes/addons/snapshot.storage.k8s.io_volumesnapshots.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "volumesnapshots/rbac-volume-snapshot-controller.yaml",
+    "target": "/etc/kubernetes/addons/rbac-volume-snapshot-controller.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "volumesnapshots/volume-snapshot-controller-deployment.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/volume-snapshot-controller-deployment.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "SnapshotController": "sig-storage/snapshot-controller:v6.1.0@sha256:823c75d0c45d1427f6d850070956d9ca657140a7bbf828381541d1d808475280"
+  },
+  "registries": {
+   "SnapshotController": "registry.k8s.io"
+  }
+ },
+ "yakd": {
+  "maintainer": "3rd party (marcnuri.com)",
+  "verifiedMaintainer": "manusa",
+  "docs": "https://minikube.sigs.k8s.io/docs/handbook/addons/yakd-kubernetes-dashboard/",
+  "default": false,
+  "files": [
+   {
+    "source": "yakd/yakd-ns.yaml",
+    "target": "/etc/kubernetes/addons/yakd-ns.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "yakd/yakd-sa.yaml",
+    "target": "/etc/kubernetes/addons/yakd-sa.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "yakd/yakd-crb.yaml",
+    "target": "/etc/kubernetes/addons/yakd-crb.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "yakd/yakd-svc.yaml",
+    "target": "/etc/kubernetes/addons/yakd-svc.yaml",
+    "mode": "0640",
+    "template": false
+   },
+   {
+    "source": "yakd/yakd-dp.yaml.tmpl",
+    "target": "/etc/kubernetes/addons/yakd-dp.yaml",
+    "mode": "0640",
+    "template": true
+   }
+  ],
+  "images": {
+   "Yakd": "manusa/yakd:0.0.9@sha256:8de49dcce135409b0b9ffea73e0822420eef5bfba5bc14128396647db8c8ad93"
+  },
+  "registries": {
+   "Yakd": "ghcr.io"
+  }
+ }
+}

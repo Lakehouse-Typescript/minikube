@@ -1,0 +1,6 @@
+Generate command completion for fish .
+
+Usage:
+  minikube completion fish [flags] [options]
+
+Use "minikube options" for a list of global command-line options (applies to all commands).

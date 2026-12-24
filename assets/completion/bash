@@ -1,0 +1,21 @@
+# bash completion for minikube-typescript
+_minikube_ts() {
+  local line="${COMP_LINE:0:COMP_POINT}" value found directive typed strip
+  local -a words
+  IFS=$' \t\n' read -ra words <<< "$line"
+  [[ "$line" == *[[:space:]] ]] && words+=("")
+  typed="${words[${#words[@]}-1]}"
+  COMPREPLY=()
+  found="$("${words[0]}" __completeNoDesc "${words[@]:1}" 2>/dev/null)" || return 0
+  directive="${found##*:}"
+  found="${found%:*}"
+  # Bash only replaces what follows the last = or : of a word.
+  [[ "$typed" == -*=* ]] && typed="${typed#*=}"
+  strip="${typed%"${typed##*:}"}"
+  while IFS= read -r value; do
+    [[ -n "$value" ]] && COMPREPLY+=("${value#"$strip"}")
+  done <<< "$found"
+  if [[ "$directive" == 0 ]]; then compopt -o default 2>/dev/null; else compopt +o default 2>/dev/null; fi
+  return 0
+}
+complete -o default -F _minikube_ts minikube-ts minikube-typescript

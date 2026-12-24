@@ -1,0 +1,110 @@
+# Command line
+
+`minikube-ts` (also installed as `minikube-typescript`) takes the commands, options and environment variables of minikube
+v1.39.0, prints the same texts, and ends with the same exit codes. `minikube-ts <command> --help` shows them. This page tells
+what is different, and what scripts can rely on.
+
+## Working next to the original
+
+Both programs keep their files in `~/.minikube` (or in `$MINIKUBE_HOME`) and in the same formats. A cluster that one of them
+started can be used, stopped, started, upgraded and deleted by the other. Do not let both work on one cluster at the same time.
+
+Called through a link with the name `kubectl`, the program behaves like kubectl:
+
+```sh
+ln -s "$(command -v minikube-ts)" ~/.local/bin/kubectl
+```
+
+## Where values come from
+
+For every option: the command line, then the environment variable `MINIKUBE_<OPTION>` (as in `MINIKUBE_DRIVER=podman`), then
+`minikube-ts config set <option> <value>`, then the default.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | It worked. |
+| 1–7 of `status` | The sum of 1 (a node is not running), 2 (Kubernetes is not running), and 4 (the kubeconfig does not lead to the cluster). |
+| 14 | An option or argument is wrong. |
+| 85 | There is no such cluster or node. |
+| others | The code of the kind of error, as in the [original](https://minikube.sigs.k8s.io/docs/contrib/errorcodes/). |
+
+`ssh` and `kubectl` end with the exit code of the command that ran.
+
+With `--output=json`, `start`, `stop`, `pause`, `unpause` and `delete` print one [CloudEvent](https://cloudevents.io) per line, in
+the format of the original.
+
+## Addons without access to their registry
+
+Nodes download the images of addons themselves. Where they cannot reach the registry but this computer can, load the images and
+name them in full, with their registry and without the digest. `addons images` lists the names that `--images` takes:
+
+```sh
+docker pull registry.k8s.io/metrics-server/metrics-server:v0.9.0
+minikube-ts image load registry.k8s.io/metrics-server/metrics-server:v0.9.0
+minikube-ts addons enable metrics-server --images=MetricsServer=registry.k8s.io/metrics-server/metrics-server:v0.9.0
+```
+
+## Not supported
+
+- Drivers other than `docker` and `podman`. Options that only matter for virtual machines are accepted and have no effect.
+- Kubernetes older than 1.28 needs `--force`; older than 1.23 does not start at all.
+- The addon `efk`, which the original has switched off as well because its images are vulnerable.
+- `docker-env` needs a cluster with the container runtime docker or containerd, and `podman-env` one with CRI-O, as in the original.
+
+## Differences
+
+Where the original has a defect or stops half way, this program does not copy it.
+
+Output for scripts:
+
+- Messages about a missing cluster go to standard error. In the original, `$(minikube ip)` captures them.
+- `ssh` gives the output of the command unchanged. The original adds carriage returns.
+- `status -o yaml` and other formats that do not exist are refused. The original prints nothing.
+- `docker-env -o json|yaml|text` works with every shell.
+- `image` commands and `cache reload` end with 85 when there is no cluster, like all others. The original uses 14.
+
+Mistakes in a command:
+
+- An unknown subcommand, as in `addons enabel`, is an error with a suggestion. The original prints the help and ends with 0.
+- `config unset` refuses names that are not settings.
+- `delete -p` refuses names that no cluster can have.
+- `--extra-config`, `--cni`, `--apiserver-ips` and similar are checked before anything is made.
+
+Clusters:
+
+- `start` waits until the default service account is there, so that pods can be made at once.
+- Nodes join side by side, and `node add` waits until the node is ready.
+- `node add` on a cluster with one node and the container runtime docker changes the pod network to one that spans nodes. The pods start
+  again with new addresses. The original keeps the network for a single node until the next start.
+- An archive with images is checked against a pinned checksum before it is used.
+- `delete` leaves containers alone that minikube did not make, and keeps the profile when something could not be removed, so that you
+  can try again.
+- Upgrades keep the images that you built or loaded.
+- `stop` works on a paused cluster.
+- A cluster that was interrupted while it was changed is set right at the next start.
+- An upgrade stops the kubelet before the containers. In the original it may start the old API server again, which then keeps the port
+  from the new one for minutes.
+- With Podman, a proxy that only this computer reaches does not get into the nodes.
+- With CRI-O, `--insecure-registry` and `--registry-mirror` have an effect; with containerd, `--registry-mirror` too.
+
+Networking:
+
+- `service` also opens services of type ClusterIP, through a port of this computer, and waits until a pod is ready.
+- `tunnel --bind-address` listens on ports of this computer in place of a route, which needs no administrator.
+- `dashboard` brings its own proxy, so no kubectl is needed.
+- `mount` protects the file server with a secret. The one of the original serves your files to everybody who reaches its port.
+
+Images:
+
+- `image build` takes archives with any compression, standard input, and Git repositories on every kind of web server.
+- `image build --push` and `image push` work with registries that were given as `--insecure-registry`.
+- `image rm` removes the name you gave, and the image only when that was its last name.
+- With containerd, `image save` and `image push` first get back the layers that containerd dropped after unpacking.
+
+Other:
+
+- `stop --schedule` tells when it will happen and how to cancel it.
+- Completion offers values, such as profiles, addons, nodes and versions, and passes on to the completion of kubectl.
+- `config defaults kubernetes-version` also lists versions that are newer than the default.

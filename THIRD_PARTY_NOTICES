@@ -1,0 +1,49 @@
+minikube
+--------
+
+minikube-typescript is a new implementation of minikube v1.39.0
+(https://github.com/kubernetes/minikube). These files are taken over from it or
+derived from it:
+
+- assets/addons, assets/addons.json: the manifests of the addons
+- assets/cni/kindnet.yaml, assets/kube-vip.yaml.tmpl, assets/kubeadm
+- assets/commands.json, assets/completion: commands, options and help texts
+- assets/known-issues.json, assets/kubernetes.json, assets/preload-checksums.json
+- test/fixtures: output of the original for comparison
+- messages, defaults, error codes and file formats throughout the source code
+
+Copyright The Kubernetes Authors. Licensed under the Apache License, Version 2.0.
+A copy of the license is in the file LICENSE.
+
+The manifests of the addons install software of other projects. Each manifest
+names its images; the licenses of those projects apply to what runs in a cluster.
+
+Pod networks
+------------
+
+assets/cni/calico.yaml is from Project Calico (https://github.com/projectcalico/calico),
+copyright Tigera, Inc. assets/cni/cilium.yaml is from Cilium
+(https://github.com/cilium/cilium), copyright Authors of Cilium.
+assets/cni/flannel.yaml is from flannel (https://github.com/flannel-io/flannel),
+copyright the flannel authors. All three are licensed under the Apache License,
+Version 2.0.
+
+yaml
+----
+
+The runtime dependency yaml (https://github.com/eemeli/yaml) is installed next to
+this package under the ISC License:
+
+Copyright Eemeli Aro <eemeli@gmail.com>
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.

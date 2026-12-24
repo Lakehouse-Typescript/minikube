@@ -1,0 +1,5 @@
+* text=auto eol=lf
+# Taken over from minikube and the projects behind the addons.
+assets/addons/** linguist-vendored
+assets/cni/** linguist-vendored
+test/fixtures/** linguist-generated
