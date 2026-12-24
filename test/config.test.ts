@@ -12,7 +12,7 @@ import { Kubeconfig, embeddedKubeconfig, kubeconfigPath } from "../src/kube/kube
 import { clusterFixture, nodeFixture } from "./helpers/cluster.js";
 
 let folder: string;
-before(async () => { folder = await mkdtemp(join(tmpdir(), "minikube-ts-config-")); });
+before(async () => { folder = await mkdtemp(join(tmpdir(), "minikube-config-")); });
 after(() => rm(folder, { recursive: true, force: true }));
 
 describe("the minikube folder", () => {

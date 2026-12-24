@@ -1,7 +1,7 @@
 # Command line
 
-`minikube-ts` (also installed as `minikube-typescript`) takes the commands, options and environment variables of minikube
-v1.39.0, prints the same texts, and ends with the same exit codes. `minikube-ts <command> --help` shows them. This page tells
+`minikube` (also installed as `minikube`) takes the commands, options and environment variables of minikube
+v1.39.0, prints the same texts, and ends with the same exit codes. `minikube <command> --help` shows them. This page tells
 what is different, and what scripts can rely on.
 
 ## Working next to the original
@@ -12,13 +12,13 @@ started can be used, stopped, started, upgraded and deleted by the other. Do not
 Called through a link with the name `kubectl`, the program behaves like kubectl:
 
 ```sh
-ln -s "$(command -v minikube-ts)" ~/.local/bin/kubectl
+ln -s "$(command -v minikube)" ~/.local/bin/kubectl
 ```
 
 ## Where values come from
 
 For every option: the command line, then the environment variable `MINIKUBE_<OPTION>` (as in `MINIKUBE_DRIVER=podman`), then
-`minikube-ts config set <option> <value>`, then the default.
+`minikube config set <option> <value>`, then the default.
 
 ## Exit codes
 
@@ -42,8 +42,8 @@ name them in full, with their registry and without the digest. `addons images` l
 
 ```sh
 docker pull registry.k8s.io/metrics-server/metrics-server:v0.9.0
-minikube-ts image load registry.k8s.io/metrics-server/metrics-server:v0.9.0
-minikube-ts addons enable metrics-server --images=MetricsServer=registry.k8s.io/metrics-server/metrics-server:v0.9.0
+minikube image load registry.k8s.io/metrics-server/metrics-server:v0.9.0
+minikube addons enable metrics-server --images=MetricsServer=registry.k8s.io/metrics-server/metrics-server:v0.9.0
 ```
 
 ## Not supported

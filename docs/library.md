@@ -1,7 +1,7 @@
 # Library
 
 ```ts
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const minikube = new Minikube();
 ```
@@ -25,7 +25,7 @@ cluster as it is, so you can use the command line on the same cluster at the sam
 ## Settings
 
 ```ts
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const minikube = new Minikube({
   home: "/var/tmp/clusters", // default: $MINIKUBE_HOME, else your home folder
@@ -37,7 +37,7 @@ const minikube = new Minikube({
 ## Start, find and delete
 
 ```ts
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const minikube = new Minikube();
 const cluster = await minikube.start({
@@ -66,7 +66,7 @@ a computer that has no network later.
 ## Look at a cluster
 
 ```ts
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const cluster = await new Minikube().cluster("demo");
 const { condition, nodes } = await cluster.status();
@@ -85,7 +85,7 @@ console.log(kubernetesVersion, containerRuntime);
 
 ```ts
 import { readFile } from "node:fs/promises";
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const cluster = await new Minikube().cluster("demo");
 await cluster.apply(await readFile("deployment.yaml", "utf8"), { namespace: "shop" });
@@ -101,7 +101,7 @@ For a Kubernetes client, `connection()` gives the address and the certificates, 
 ## Images
 
 ```ts
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const { images } = await new Minikube().cluster("demo");
 await images.build({ source: ".", file: "deploy/Dockerfile", tag: "app:dev", onOutput: (chunk) => process.stdout.write(chunk) });
@@ -116,7 +116,7 @@ Set `imagePullPolicy` to `Never` or `IfNotPresent` for images with the tag `late
 ## Services
 
 ```ts
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const cluster = await new Minikube().cluster("demo");
 {
@@ -135,7 +135,7 @@ console.log(tunnel.status);
 ## Nodes and addons
 
 ```ts
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const cluster = await new Minikube().cluster("demo");
 const { name } = await cluster.nodes.add();
@@ -152,7 +152,7 @@ console.log((await cluster.addons.list()).filter(({ enabled }) => enabled));
 ## Files and programs in a node
 
 ```ts
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const cluster = await new Minikube().cluster("demo");
 await cluster.writeFile("/etc/app/settings.json", "{}", { mode: 0o600 });
@@ -168,7 +168,7 @@ Arguments go to the program as they are; no shell reads them.
 ## Progress
 
 ```ts
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const minikube = new Minikube({
   onProgress: (event) => {
@@ -187,7 +187,7 @@ The library itself prints nothing.
 Every operation takes a `signal`, and the constructor takes one for all operations.
 
 ```ts
-import { Minikube, isMinikubeError } from "minikube-typescript";
+import { Minikube, isMinikubeError } from "minikube";
 
 const minikube = new Minikube();
 try {
@@ -204,7 +204,7 @@ Everything that goes wrong is a `MinikubeError` with a `code`, which stays the s
 and the `exitCode` that the command line would end with.
 
 ```ts
-import { CommandError, Minikube, isMinikubeError } from "minikube-typescript";
+import { CommandError, Minikube, isMinikubeError } from "minikube";
 
 const minikube = new Minikube();
 try {
@@ -225,7 +225,7 @@ Making a cluster takes a while, so a test suite usually shares one and gives eac
 
 ```ts
 import { after, before, describe, it } from "node:test";
-import { Minikube, type TemporaryCluster } from "minikube-typescript";
+import { Minikube, type TemporaryCluster } from "minikube";
 
 describe("the operator", () => {
   let cluster: TemporaryCluster;

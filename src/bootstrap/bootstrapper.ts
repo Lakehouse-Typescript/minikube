@@ -311,7 +311,7 @@ systemctl stop --force kubelet || true`, { allowFailure: true, timeout: 180_000 
     const stamp = `${now.getFullYear()}_${two(now.getMonth() + 1)}_${two(now.getDate())}T${two(now.getHours())}_${two(now.getMinutes())}_${two(now.getSeconds())}`;
     const name = machineName(config, node);
     const labels = {
-      updated_at: stamp, version: MINIKUBE_VERSION, commit: `minikube-typescript-${VERSION}`, name: config.Name, primary: String(primaryNode(config)?.Name === node.Name),
+      updated_at: stamp, version: MINIKUBE_VERSION, commit: `minikube-${VERSION}`, name: config.Name, primary: String(primaryNode(config)?.Name === node.Name),
     };
     const kubectl = nodeKubectl(config);
     const text = Object.entries(labels).map(([key, value]) => `minikube.k8s.io/${key}=${value}`).join(" ");

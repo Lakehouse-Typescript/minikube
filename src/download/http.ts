@@ -106,7 +106,7 @@ async function send(url: URL, context: HttpContext, headers: Record<string, stri
   const secure = url.protocol === "https:";
   const socket = proxy && secure ? await connect(proxy, url, context.signal) : undefined;
   return new Promise((resolve, reject) => {
-    const base = { method, headers: { "user-agent": `minikube-typescript/${VERSION}`, ...headers }, timeout: IDLE_TIMEOUT, ...(context.signal && { signal: context.signal }) };
+    const base = { method, headers: { "user-agent": `minikube/${VERSION}`, ...headers }, timeout: IDLE_TIMEOUT, ...(context.signal && { signal: context.signal }) };
     const request = secure
       ? httpsRequest(url, {
         ...base,

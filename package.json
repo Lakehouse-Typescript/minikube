@@ -1,5 +1,5 @@
 {
-  "name": "minikube-typescript",
+  "name": "minikube",
   "version": "0.1.0",
   "description": "minikube in TypeScript: run real local Kubernetes clusters on Docker or Podman from Node.js, with a minikube-compatible CLI and a typed API",
   "keywords": [
@@ -16,23 +16,22 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fallintoplace/minikube-typescript.git"
+    "url": "git+https://github.com/Lakehouse-Typescript/minikube.git"
   },
-  "homepage": "https://github.com/fallintoplace/minikube-typescript#readme",
+  "homepage": "https://github.com/Lakehouse-Typescript/minikube#readme",
   "bugs": {
-    "url": "https://github.com/fallintoplace/minikube-typescript/issues"
+    "url": "https://github.com/Lakehouse-Typescript/minikube/issues"
   },
   "type": "module",
   "sideEffects": [
-    "./bin/minikube-ts.js",
+    "./bin/minikube.js",
     "./dist/cli/run.js"
   ],
   "engines": {
     "node": ">=22.13.0"
   },
   "bin": {
-    "minikube-ts": "bin/minikube-ts.js",
-    "minikube-typescript": "bin/minikube-ts.js"
+    "minikube": "bin/minikube.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -66,7 +65,7 @@
     "test": "tsx --test test/*.test.ts",
     "test:live": "tsx --test --test-concurrency=1 test/live/*.live.ts",
     "coverage": "tsx --test --experimental-test-coverage \"--test-coverage-include=src/**/*.ts\" test/*.test.ts",
-    "minikube-ts": "tsx src/cli/run.ts"
+    "minikube": "tsx src/cli/run.ts"
   },
   "dependencies": {
     "yaml": "^2.8.1"

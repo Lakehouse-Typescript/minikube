@@ -18,7 +18,7 @@ import { packTar, tarMember, TAR_END } from "../src/util/tar.js";
 import { formatDecimalSize, formatDuration, parseDuration, parseMegabytes } from "../src/util/units.js";
 
 let folder: string;
-before(async () => { folder = await mkdtemp(join(tmpdir(), "minikube-ts-util-")); });
+before(async () => { folder = await mkdtemp(join(tmpdir(), "minikube-util-")); });
 after(() => rm(folder, { recursive: true, force: true }));
 
 const usage = { code: "MK_USAGE" };

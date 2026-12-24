@@ -88,7 +88,7 @@ describe("the command line", posix, async () => {
   it("copies the licenses, and says which version it is", async () => {
     await using box = await Sandbox.create();
     assert.equal((await box.cli(["license", "--dir", "out"])).status, 0);
-    assert.match(await readFile(box.join("out/licenses/minikube-typescript/THIRD_PARTY_NOTICES"), "utf8"), /^minikube\n/);
+    assert.match(await readFile(box.join("out/licenses/minikube/THIRD_PARTY_NOTICES"), "utf8"), /^minikube\n/);
     assert.deepEqual(JSON.parse((await box.cli(["version", "-o", "json"])).stdout), { minikubeVersion: MINIKUBE_VERSION, minikubeTypescriptVersion: `v${VERSION}` });
   });
 
@@ -150,14 +150,14 @@ describe("shells", () => {
   it("have completion scripts for both names of the program", async () => {
     for (const shell of ["bash", "zsh", "fish", "powershell"] satisfies CompletionShell[]) {
       const script = await completionScript(shell);
-      assert.match(script, /minikube-ts/, shell);
+      assert.match(script, /minikube/, shell);
       assert.match(script, /__complete/, shell);
     }
   });
 
   it("run kubectl through a link of that name", () => {
     assert.deepEqual(wordsOf("/x/kubectl", ["get", "pods", "--context", "demo"]), ["kubectl", "--profile=demo", "--", "get", "pods", "--context", "demo"]);
-    assert.deepEqual(wordsOf("/x/minikube-ts.js", ["status"]), ["status"]);
+    assert.deepEqual(wordsOf("/x/minikube.js", ["status"]), ["status"]);
   });
 
   it("suggest names that look alike", () => {
@@ -207,6 +207,6 @@ describe("errors", () => {
 
 describe("the package", () => {
   it("has the files that the program needs", () => {
-    for (const path of ["bin/minikube-ts.js", "assets/commands.json", "assets/addons.json", "assets/known-issues.json"]) assert.ok(existsSync(fileURLToPath(new URL(`../${path}`, import.meta.url))), path);
+    for (const path of ["bin/minikube.js", "assets/commands.json", "assets/addons.json", "assets/known-issues.json"]) assert.ok(existsSync(fileURLToPath(new URL(`../${path}`, import.meta.url))), path);
   });
 });

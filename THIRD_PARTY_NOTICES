@@ -1,7 +1,7 @@
 minikube
 --------
 
-minikube-typescript is a new implementation of minikube v1.39.0
+The minikube package implements Minikube v1.39.0 in TypeScript.
 (https://github.com/kubernetes/minikube). These files are taken over from it or
 derived from it:
 

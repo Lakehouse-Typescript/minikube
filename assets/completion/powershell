@@ -1,5 +1,5 @@
-# powershell completion for minikube-typescript
-Register-ArgumentCompleter -Native -CommandName minikube-ts, minikube-typescript -ScriptBlock {
+# powershell completion for minikube
+Register-ArgumentCompleter -Native -CommandName minikube, minikube -ScriptBlock {
     param($WordToComplete, $CommandAst, $CursorPosition)
     $words = @($CommandAst.CommandElements | Where-Object { $_.Extent.EndOffset -le $CursorPosition } | ForEach-Object { "$_" })
     $program, $rest = $words

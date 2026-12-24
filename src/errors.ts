@@ -21,7 +21,7 @@ const catalog = {
   MK_USAGE_NO_PROFILE: { exitCode: 14, summary: "The command needs a cluster that exists." },
   MK_PATCH_NOT_FOUND: { exitCode: 14, summary: "No patch release is known for that Kubernetes minor version." },
   MK_INTERRUPTED: { exitCode: 11, summary: "The operation was cancelled." },
-  MK_INTERNAL: { exitCode: 10, summary: "A bug in minikube-typescript." },
+  MK_INTERNAL: { exitCode: 10, summary: "A bug in minikube." },
   MK_TEMPLATE: { exitCode: 10, summary: "A Go template is not valid." },
   MK_COMMAND: { exitCode: 1, summary: "A command failed." },
   MK_ADDON_ENABLE: { exitCode: 10, summary: "An addon could not be enabled." },

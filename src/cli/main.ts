@@ -157,7 +157,7 @@ export async function main(words: readonly string[], env: NodeJS.ProcessEnv = pr
     flags.fallback = makeFallback(configurable, env, settings);
     const log = logPath(flags, home, path.name, args);
     const logger = new FileLogger(log.path, flags.bool("alsologtostderr") || (flags.source("logtostderr") === "flag" && flags.bool("logtostderr")), log.truncate);
-    logger.log("I", `minikube-ts ${words.join(" ")}`);
+    logger.log("I", `minikube ${words.join(" ")}`);
     context = new Context({ home, env, report, logger, signal: stop.signal, rootless: flags.bool("rootless") });
     const run: Invocation = { tree, path, flags, args, dashAt, words, profile: flags.string("profile") || DEFAULT_PROFILE, context, signal: stop.signal, emoji };
     const command = commands[path.name];

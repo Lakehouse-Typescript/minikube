@@ -20,7 +20,7 @@ export interface DriverHealth {
 export function assertDriver(name: string): DriverName {
   if ((DRIVERS as readonly string[]).includes(name)) return name as DriverName;
   if (OTHER_DRIVERS.includes(name)) {
-    throw new MinikubeError("DRV_UNSUPPORTED_OS", `The driver '${name}' is not supported: minikube-typescript runs nodes in containers`, { advice: "Use --driver=docker or --driver=podman" });
+    throw new MinikubeError("DRV_UNSUPPORTED_OS", `The driver '${name}' is not supported: minikube runs nodes in containers`, { advice: "Use --driver=docker or --driver=podman" });
   }
   throw new MinikubeError("DRV_UNSUPPORTED_OS", `The driver '${name}' is not supported on ${goOs()}/${goArch()}`, { advice: "Use --driver=docker or --driver=podman" });
 }

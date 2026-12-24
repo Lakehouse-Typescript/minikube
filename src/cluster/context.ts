@@ -78,7 +78,7 @@ export class Context {
   /** The container engine of a driver. */
   engine(driver: DriverName): Engine {
     if (!(DRIVERS as readonly string[]).includes(driver)) {
-      throw new MinikubeError("DRV_UNSUPPORTED_OS", `The driver '${driver}' is not supported by minikube-typescript`, { advice: "Use the docker or podman driver" });
+      throw new MinikubeError("DRV_UNSUPPORTED_OS", `The driver '${driver}' is not supported by minikube`, { advice: "Use the docker or podman driver" });
     }
     let engine = this.engines.get(driver);
     if (!engine) this.engines.set(driver, engine = new Engine(driver, this.env, this.logger, this.signal, this.rootless));

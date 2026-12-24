@@ -27,7 +27,7 @@ export interface CliResult {
 const REPOSITORY = fileURLToPath(new URL("../../", import.meta.url));
 
 /** The built program, which starts quickly. Coverage counts lines of the source, so it needs the source to run. */
-const PROGRAM = process.env["NODE_V8_COVERAGE"] ? ["--import", import.meta.resolve("tsx"), join(REPOSITORY, "src/cli/run.ts")] : [join(REPOSITORY, "bin/minikube-ts.js")];
+const PROGRAM = process.env["NODE_V8_COVERAGE"] ? ["--import", import.meta.resolve("tsx"), join(REPOSITORY, "src/cli/run.ts")] : [join(REPOSITORY, "bin/minikube.js")];
 
 /** The labels that minikube gives to what belongs to a profile. */
 export function profileLabels(profile: string): Record<string, string> {
@@ -45,7 +45,7 @@ export class Sandbox implements AsyncDisposable {
 
   /** Makes a sandbox. */
   static async create(state: Partial<FakeDockerState> = {}): Promise<Sandbox> {
-    const path = await mkdtemp(join(tmpdir(), "minikube-ts-test-"));
+    const path = await mkdtemp(join(tmpdir(), "minikube-test-"));
     const bin = join(path, "bin");
     await mkdir(bin);
     await symlink(join(REPOSITORY, "test/helpers/fake-docker.mjs"), join(bin, "docker"));

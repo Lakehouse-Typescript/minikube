@@ -11,7 +11,7 @@ import { Minikube, type Cluster, type ContainerRuntime, type DriverName, type St
 //   MINIKUBE_TEST_IMAGE    image of the nodes (default: that of the package)
 
 /** A folder that goes away with the process. */
-export const folder = mkdtempSync(join(tmpdir(), "minikube-ts-live-"));
+export const folder = mkdtempSync(join(tmpdir(), "minikube-live-"));
 process.once("exit", () => { rmSync(folder, { recursive: true, force: true }); });
 
 /** Where the clusters are kept. */

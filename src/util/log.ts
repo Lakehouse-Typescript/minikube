@@ -14,7 +14,7 @@ function stamp(level: string, message: string): string {
   const now = new Date();
   const two = (value: number): string => String(value).padStart(2, "0");
   const time = `${two(now.getHours())}:${two(now.getMinutes())}:${two(now.getSeconds())}.${String(now.getMilliseconds()).padStart(3, "0")}000`;
-  return `${level}${two(now.getMonth() + 1)}${two(now.getDate())} ${time} ${String(process.pid).padStart(7)} minikube-ts] ${message}\n`;
+  return `${level}${two(now.getMonth() + 1)}${two(now.getDate())} ${time} ${String(process.pid).padStart(7)} minikube] ${message}\n`;
 }
 
 /** Writes details to a file, to standard error, or to both, in klog's line format. */

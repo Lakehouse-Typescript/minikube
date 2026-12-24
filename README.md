@@ -1,4 +1,4 @@
-# minikube-typescript
+# minikube
 
 [minikube](https://minikube.sigs.k8s.io) written in TypeScript. It runs local Kubernetes clusters in containers on Docker or
 Podman, from the command line or from your own Node.js code.
@@ -12,16 +12,16 @@ the same too, so both programs can work on the same clusters.
 ## Quick start
 
 ```sh
-npm install --global minikube-typescript
-minikube-ts start
-minikube-ts kubectl -- get pods -A
+npm install --global minikube
+minikube start
+minikube kubectl -- get pods -A
 ```
 
 The package is not on npm yet. Until it is, install it from the source, with Node.js 22.13 or newer:
 
 ```sh
-git clone https://github.com/fallintoplace/minikube-typescript
-cd minikube-typescript
+git clone https://github.com/Lakehouse-Typescript/minikube
+cd minikube
 npm ci
 npm run build
 npm install --global .
@@ -33,25 +33,25 @@ of the same version then start without a network.
 Commands and options are those of minikube, so its [documentation](https://minikube.sigs.k8s.io/docs/) applies:
 
 ```sh
-minikube-ts image build -t my-app .            # build inside the cluster; no registry needed
-minikube-ts kubectl -- create deployment my-app --image=my-app
-minikube-ts service my-app                     # open a service in the browser
-minikube-ts addons enable ingress
-minikube-ts node add
-minikube-ts stop
-minikube-ts delete
+minikube image build -t my-app .            # build inside the cluster; no registry needed
+minikube kubectl -- create deployment my-app --image=my-app
+minikube service my-app                     # open a service in the browser
+minikube addons enable ingress
+minikube node add
+minikube stop
+minikube delete
 ```
 
-`minikube-ts completion --help` tells how to get completion for bash, zsh, fish and PowerShell.
+`minikube completion --help` tells how to get completion for bash, zsh, fish and PowerShell.
 
 ## Library
 
 ```sh
-npm install minikube-typescript
+npm install minikube
 ```
 
 ```ts
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 const minikube = new Minikube();
 const cluster = await minikube.start({ name: "demo", nodes: 2, kubernetesVersion: "v1.37.0" });
@@ -89,7 +89,7 @@ context of your kubeconfig alone, so several can run side by side.
 ```ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Minikube } from "minikube-typescript";
+import { Minikube } from "minikube";
 
 test("the chart installs", async () => {
   await using cluster = await new Minikube().startTemporary();

@@ -18,7 +18,7 @@ describe("the documentation", () => {
     const examples = new Map(pages.flatMap(({ path, text }) => [...text.matchAll(/^```ts\n([^]*?)^```$/gm)].map(([, code = ""], index): [string, string] => [join(root, "test", `${path.replace(/\W/g, "-")}-${index + 1}.ts`).replaceAll("\\", "/"), code])));
     assert.ok(examples.size > 10);
     const { config } = ts.readConfigFile(join(root, "tsconfig.json"), (path) => readFileSync(path, "utf8")) as { config: { compilerOptions: object } };
-    const { options } = ts.convertCompilerOptionsFromJson({ ...config.compilerOptions, rootDir: undefined, outDir: undefined, noEmit: true, declaration: false, skipLibCheck: true, paths: { "minikube-typescript": ["./src/index.ts"] } }, root);
+    const { options } = ts.convertCompilerOptionsFromJson({ ...config.compilerOptions, rootDir: undefined, outDir: undefined, noEmit: true, declaration: false, skipLibCheck: true, paths: { "minikube": ["./src/index.ts"] } }, root);
     const disk = ts.createCompilerHost(options);
     const host: ts.CompilerHost = {
       ...disk,

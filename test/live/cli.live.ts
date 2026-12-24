@@ -6,7 +6,7 @@ import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildContext, folder, home, kubeconfig, manifest, minikube, settings } from "./common.js";
 
-const PROGRAM = fileURLToPath(new URL("../../bin/minikube-ts.js", import.meta.url));
+const PROGRAM = fileURLToPath(new URL("../../bin/minikube.js", import.meta.url));
 const NAME = `cli-${process.pid}`;
 
 /** Runs the command line and gives back what it prints. Any exit code but the expected one is a failure. */
@@ -18,7 +18,7 @@ async function cli(words: readonly string[], options: { status?: number; input?:
   child.stdout.setEncoding("utf8").on("data", (text: string) => { stdout += text; });
   child.stderr.setEncoding("utf8").on("data", (text: string) => { stderr += text; });
   const status = await new Promise((resolve, reject) => { child.once("error", reject).once("close", resolve); });
-  assert.equal(status, options.status ?? 0, `minikube-ts ${words.join(" ")}\n${stdout}${stderr}`);
+  assert.equal(status, options.status ?? 0, `minikube ${words.join(" ")}\n${stdout}${stderr}`);
   return stdout;
 }
 

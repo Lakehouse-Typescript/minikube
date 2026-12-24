@@ -107,7 +107,7 @@ const failsWith = (code: number) => (error: unknown): boolean => { assert.equal(
 describe("the file server", { skip: process.platform === "win32" }, () => {
   let folder: string;
   let root: string;
-  before(async () => { folder = await mkdtemp(join(tmpdir(), "minikube-ts-9p-")); });
+  before(async () => { folder = await mkdtemp(join(tmpdir(), "minikube-9p-")); });
   after(() => rm(folder, { recursive: true, force: true }));
   beforeEach(async () => {
     await rm(folder, { recursive: true, force: true });

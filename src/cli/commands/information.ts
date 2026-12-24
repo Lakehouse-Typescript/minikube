@@ -89,7 +89,7 @@ async function version(run: Invocation): Promise<void> {
   }
   if (short) return printLine(MINIKUBE_VERSION);
   printLine(`minikube version: ${MINIKUBE_VERSION}`);
-  printLine(`minikube-typescript version: v${VERSION}`);
+  printLine(`minikube version: v${VERSION}`);
   for (const [name, text] of Object.entries(sorted)) printLine(`\n${name}:\n${text}`);
 }
 
@@ -97,7 +97,7 @@ async function updateCheck(run: Invocation): Promise<void> {
   const { env, signal } = run.context;
   let latest: string;
   try {
-    latest = (JSON.parse(await fetchText("https://registry.npmjs.org/minikube-typescript/latest", { env, signal })) as { version: string }).version;
+    latest = (JSON.parse(await fetchText("https://registry.npmjs.org/minikube/latest", { env, signal })) as { version: string }).version;
   } catch (error) {
     throw new MinikubeError("INET_VERSION_UNAVAILABLE", `Unable to fetch latest version info: ${messageOf(error)}`, { cause: error });
   }
@@ -109,7 +109,7 @@ async function updateCheck(run: Invocation): Promise<void> {
 const PACKAGE = new URL("../../../", import.meta.url);
 
 async function license(run: Invocation): Promise<void> {
-  const folder = join(run.flags.string("dir"), "licenses", "minikube-typescript");
+  const folder = join(run.flags.string("dir"), "licenses", "minikube");
   await mkdir(folder, { recursive: true });
   for (const name of ["LICENSE", "THIRD_PARTY_NOTICES"]) await copyFile(fileURLToPath(new URL(name, PACKAGE)), join(folder, name));
 }

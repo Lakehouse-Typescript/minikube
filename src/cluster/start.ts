@@ -54,7 +54,7 @@ export async function startCluster(context: Context, name: string, options: Star
 async function start(context: Context, name: string, options: StartOptions): Promise<ClusterConfig> {
   const { report, env, profiles, home } = context;
   const force = options.force ?? false;
-  report.reach("Initial Minikube Setup", "happy", `${name === DEFAULT_PROFILE ? "" : `[${name}] `}minikube ${MINIKUBE_VERSION} (minikube-typescript ${VERSION}) on ${await platformTitle()}`);
+  report.reach("Initial Minikube Setup", "happy", `${name === DEFAULT_PROFILE ? "" : `[${name}] `}minikube ${MINIKUBE_VERSION} (minikube ${VERSION}) on ${await platformTitle()}`);
   for (const [key, value] of Object.entries(env).sort()) if (value !== undefined && (key.startsWith("MINIKUBE_") || key === "KUBECONFIG")) report.info("option", `${key}=${value}`);
   if (force) report.warning("minikube skips various validations when --force is supplied; this may lead to unexpected behavior");
   const existing = await profiles.load(name);

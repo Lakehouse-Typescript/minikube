@@ -1,5 +1,5 @@
-# fish completion for minikube-typescript
-function __minikube_ts_complete
+# fish completion for minikube
+function __minikube_complete
     set -l words (commandline -opc)
     set -l typed (commandline -ct)
     set -l found ($words[1] __complete $words[2..-1] "$typed" 2>/dev/null)
@@ -12,5 +12,5 @@ function __minikube_ts_complete
         __fish_complete_path (string replace -r -- '^-[^=]*=' '' "$typed")
     end
 end
-complete -c minikube-ts -f -a '(__minikube_ts_complete)'
-complete -c minikube-typescript -f -a '(__minikube_ts_complete)'
+complete -c minikube -f -a '(__minikube_complete)'
+complete -c minikube -f -a '(__minikube_complete)'
