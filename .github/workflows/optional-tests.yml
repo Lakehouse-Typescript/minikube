@@ -1,0 +1,56 @@
+name: Optional platform and live-cluster tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        node: [22.13.0, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+        if: matrix.node == 24
+      - run: npm test
+      - run: npm pack --dry-run
+
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { driver: docker, runtime: containerd }
+          - { driver: docker, runtime: crio }
+          - { driver: docker, runtime: docker }
+          - { driver: podman, runtime: containerd }
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MINIKUBE_HOME: ${{ github.workspace }}/../minikube
+      MINIKUBE_TEST_DRIVER: ${{ matrix.driver }}
+      MINIKUBE_TEST_RUNTIME: ${{ matrix.runtime }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:live
+      - name: Show what remains after a failed run
+        if: failure()
+        run: ${{ matrix.driver == 'podman' && 'sudo podman' || 'docker' }} ps -a
