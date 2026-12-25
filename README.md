@@ -49,7 +49,7 @@ minikube delete
 Run `npm pack` in the checkout to build a local package. In your application, install the tarball it prints.
 
 ```sh
-npm install /path/to/minikube/minikube-0.1.0.tgz
+npm install /path/to/minikube/minikube-0.1.1.tgz
 ```
 
 ```ts
