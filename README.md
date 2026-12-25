@@ -13,19 +13,19 @@ the same too, so both programs can work on the same clusters.
 
 ## Quick start
 
-Build the CLI from source with Node.js 22.13 or newer. Run these commands with Docker or Podman running.
+Install the CLI with Node.js 22.13 or later and check the version.
 
 ```sh
-git clone https://github.com/Lakehouse-Typescript/minikube
-cd minikube
-npm ci
-npm run build
-node bin/minikube.js version
-node bin/minikube.js start
-node bin/minikube.js kubectl -- get pods -A
+npm install --global minikube
+minikube version
 ```
 
-For the shorter `minikube` command used below, run `npm install --global .` from the checkout.
+With Docker or Podman running, start a cluster and list its pods.
+
+```sh
+minikube start
+minikube kubectl -- get pods -A
+```
 
 The first start downloads about 900 MB: the image of the nodes, and an archive with the images of Kubernetes. Other clusters
 of the same version then start without a network.
@@ -50,10 +50,10 @@ schedule and mounts stay in place while you resolve the name conflict.
 
 ## Library
 
-Run `npm pack` in the checkout to build a local package. In your application, install the tarball it prints.
+Install the library in your project.
 
 ```sh
-npm install /path/to/minikube/minikube-0.1.1.tgz
+npm install minikube
 ```
 
 ```ts
