@@ -116,6 +116,30 @@ Only container drivers are supported: `docker` and `podman`. Virtual machines (`
 - [Library](docs/library.md): clusters, nodes, images, services, progress, errors
 - [How it works](docs/architecture.md)
 
+## Run two clusters concurrently
+
+With the [local requirements](#requirements) installed, give each client its own home and kubeconfig. Each temporary cluster gets a unique name. The two independent scopes release their clusters before removing local files, even when a status call fails.
+
+```ts
+import { Minikube } from "minikube";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+
+async function inspect(label: string) {
+  const home = await mkdtemp(join(tmpdir(), label + "-"));
+  try {
+    const client = new Minikube({ home, kubeconfig: join(home, "config") });
+    await using cluster = await client.startTemporary();
+    return await cluster.status();
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}
+
+console.log(await Promise.allSettled([inspect("blue"), inspect("green")]));
+```
+
 ## Development
 
 ```sh
