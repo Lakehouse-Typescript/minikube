@@ -39,7 +39,7 @@ async function inspectNode(context: Context, config: ClusterConfig, node: NodeCo
   const runner = context.runner(config, node);
   const engine = context.engine(config.Driver);
   const all = (value: NodeStatus["Host"]): NodeStatus => ({ Name: name, Host: value, Kubelet: value, APIServer: value, Kubeconfig: value, Worker: !node.ControlPlane });
-  const state = await engine.state(name);
+  const state = await engine.state(name, config.Name);
   if (state === "missing") return all("Nonexistent");
   if (state !== "running") return all(state === "paused" ? "Paused" : "Stopped");
   const [used, kubelet] = await Promise.all([diskUsed(context, config, node), kubeletState(runner)]);

@@ -12,7 +12,7 @@ import { OLDEST_POSSIBLE_VERSION, knownVersions, resolveVersion } from "../kube/
 import type { Engine, EngineInfo } from "../oci/engine.js";
 import type { Reporter } from "../output/reporter.js";
 import { statIfExists } from "../util/fs.js";
-import { contains, ipToNumber, isPrivateIp, parseNetwork } from "../util/net.js";
+import { addressAt, ipToNumber, isPrivateIp, overlaps, parseNetwork } from "../util/net.js";
 import { compareVersions } from "../util/semver.js";
 import { formatDuration, parseDuration, parseMegabytes, toNanoseconds } from "../util/units.js";
 import { DEFAULT_KUBERNETES_VERSION, NEWEST_KUBERNETES_VERSION, NO_KUBERNETES_VERSION, OLDEST_KUBERNETES_VERSION } from "../version.js";
@@ -262,6 +262,11 @@ export async function planCluster(input: PlanInput): Promise<Plan> {
     const count = options.nodes ?? planes;
     if (!Number.isInteger(count) || count < 1) throw new MinikubeError("MK_USAGE", `The number of nodes has to be a whole number of at least 1, not ${count}`);
     if (count < planes) throw new MinikubeError("MK_USAGE", `HA (multi-control plane) clusters require ${planes} or more control-plane nodes`);
+    // The bridge takes the first host address. HA reserves the last one for the API server.
+    const prefix = config.StaticIP || !config.Subnet ? 24 : parseNetwork(config.Subnet).prefix;
+    const first = config.StaticIP ? ipToNumber(config.StaticIP) % 256 : 2;
+    const capacity = Math.min(252, 2 ** (32 - prefix) - 1 - first - (options.ha ? 1 : 0));
+    if (count > capacity) throw new MinikubeError("MK_USAGE", `The network has room for ${capacity} nodes with these settings, requested ${count}`);
     config.Nodes = Array.from({ length: count }, (_, index) => ({
       Name: nodeName(index + 1), IP: "", Port: config.APIServerPort, KubernetesVersion: wanted, ContainerRuntime: kubernetes.ContainerRuntime, ControlPlane: index < planes, Worker: true,
     }));
@@ -454,7 +459,7 @@ function checkAddress(value: string, what: string): string {
 
 function checkSubnet(value: string): string {
   const network = parseNetwork(value);
-  if (!isPrivateIp(network.address)) throw new MinikubeError("MK_USAGE", `Sorry, the subnet ${value} is not a private IP`);
+  if (!isPrivateIp(network.address) || !isPrivateIp(addressAt(network, 2 ** (32 - network.prefix) - 1))) throw new MinikubeError("MK_USAGE", `Sorry, the subnet ${value} is not a private IP`);
   if (network.prefix < 9 || network.prefix > 30) throw new MinikubeError("MK_USAGE", `Sorry, the subnet ${value} has an invalid size: use a prefix between /9 and /30`);
   return value;
 }
@@ -471,7 +476,7 @@ function checkStaticIp(value: string, subnet: string | undefined, report: Report
 function checkServiceCidr(value: string): string {
   const network = parseNetwork(value);
   if (!value.includes("/") || network.prefix < 8 || network.prefix > 28) throw new MinikubeError("MK_USAGE", `the network of services has to be a CIDR between /8 and /28, not ${value}`);
-  if (contains(network, "10.244.0.1")) throw new MinikubeError("MK_USAGE", `the network of services ${value} overlaps the network of pods 10.244.0.0/16`);
+  if (overlaps(network, parseNetwork("10.244.0.0/16"))) throw new MinikubeError("MK_USAGE", `the network of services ${value} overlaps the network of pods 10.244.0.0/16`);
   return value;
 }
 

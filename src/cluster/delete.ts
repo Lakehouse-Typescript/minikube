@@ -1,75 +1,65 @@
 import { rm } from "node:fs/promises";
 import { DEFAULT_PROFILE } from "../config/home.js";
-import { assertProfileName } from "../config/profiles.js";
 import { DRIVERS, machineName, type ClusterConfig, type DriverName } from "../config/types.js";
 import { MinikubeError, isMinikubeError, messageOf } from "../errors.js";
-import { CREATED_BY_LABEL, PROFILE_LABEL } from "../oci/engine.js";
-import { statIfExists } from "../util/fs.js";
+import type { Engine } from "../oci/engine.js";
+import { completeAll } from "../util/async.js";
+import { readIfExists, statIfExists } from "../util/fs.js";
 import type { Context } from "./context.js";
 import { stopBackground } from "./background.js";
 
 /** Deletes a cluster with everything that belongs to it. Gives false when there was nothing. */
-export async function deleteCluster(context: Context, name: string): Promise<boolean> {
-  assertProfileName(name);
+export async function deleteCluster(context: Context, name: string, temporaryId?: string): Promise<boolean> {
+  return context.profiles.withLock(name, context.signal, async () => {
+    if (temporaryId !== undefined && await readIfExists(context.home.temporaryId(name)) !== temporaryId) return false;
+    return deleteLocked(context, name);
+  });
+}
+
+/** Also used for rollback while start holds the profile lock. */
+export async function deleteLocked(context: Context, name: string): Promise<boolean> {
   const { home, report, profiles, settings, kubeconfig } = context;
   const known = await profiles.exists(name);
   report.begin("delete", known ? home.eventLog(name) : undefined);
-  const problems: unknown[] = [];
-  const attempt = async (work: () => Promise<unknown>): Promise<void> => {
-    try {
-      await work();
-    } catch (error) {
-      if (isMinikubeError(error, "MK_INTERRUPTED")) throw error;
-      problems.push(error);
-    }
-  };
-  let config: ClusterConfig | undefined;
-  let found = known;
   try {
-    // A profile that cannot be read has to be deletable too. Labels lead to its containers.
-    config = known ? await profiles.load(name).catch(() => undefined) : undefined;
+    // A broken profile can still be cleaned up using the engine's labels.
+    const config = known ? await profiles.load(name).catch(() => undefined) : undefined;
     const drivers: readonly DriverName[] = config && DRIVERS.includes(config.Driver) ? [config.Driver] : DRIVERS;
     if (known) report.reach("Deleting", "deletingHost", config ? `Deleting "${name}" in ${config.Driver} ...` : `Trying to delete invalid profile ${name}`);
     else report.problem("meh", `"${name}" profile does not exist, trying anyways.`);
     await stopBackground(context, name);
-    const machines = new Set(config?.Nodes.map((node) => machineName(config!, node)) ?? [name]);
-    for (const driver of drivers) {
-      const engine = context.engine(driver);
-      if (!engine.isInstalled()) continue;
-      const label = `${PROFILE_LABEL}=${name}`;
-      await attempt(async () => {
-        const names = await engine.listByLabel("container", label);
-        // The node of another cluster may have the name of this profile, so labels decide unless the profile is known.
-        const owned = new Set([...names, ...(config ? machines : [])]);
-        const present = (await Promise.all([...owned].map(async (machine) => ((await engine.state(machine)) === "missing" ? undefined : machine)))).filter((machine) => machine !== undefined);
-        found ||= present.length > 0;
-        await Promise.all(present.map(async (machine) => {
-          report.info("deletingHost", `Deleting container "${machine}" ...`);
-          await engine.removeNode(machine);
-        }));
-        for (const machine of names) machines.add(machine);
-      });
-      for (const kind of ["volume", "network"] as const) {
-        const left = await engine.removeByLabel(kind, label);
-        if (left.length > 0) problems.push(new MinikubeError("GUEST_DELETION", `cannot remove ${left.join(", ")}`));
+    const machines = new Set(config?.Nodes.map((node) => machineName(config, node)));
+    let found = known;
+    try {
+      for (const driver of drivers) {
+        const engine = context.engine(driver);
+        if (!engine.isInstalled()) {
+          if (config?.Driver === driver) throw new MinikubeError("PROVIDER_NOT_FOUND", `Cannot find ${driver} on the PATH`);
+          continue;
+        }
+        const removed = await removeResources(context, engine, name, config);
+        for (const machine of removed.containers) machines.add(machine);
+        found ||= removed.found;
       }
+    } catch (error) {
+      if (isMinikubeError(error, "MK_INTERRUPTED")) throw error;
+      throw new MinikubeError("GUEST_DELETION", `Failed to delete cluster ${name}: ${messageOf(error)}`, {
+        cause: error, advice: `Try again: minikube delete${name === DEFAULT_PROFILE ? "" : ` -p ${name}`}`,
+      });
+    }
+    // Keep the profile until every step that may need a retry has finished.
+    if (known) {
+      await kubeconfig.remove(name);
+      if ((await settings.get("profile")) === name) await settings.unset("profile");
     }
     for (const machine of machines) {
-      await attempt(async () => {
-        const folder = home.machine(machine);
-        if (!(await statIfExists(folder))) return;
-        report.info("deletingHost", `Removing ${folder} ...`);
-        await rm(folder, { recursive: true, force: true });
-      });
-    }
-    if (problems.length > 0) {
-      // The profile stays, so that the deletion can be tried again.
-      throw new MinikubeError("GUEST_DELETION", `Failed to delete cluster ${name}: ${problems.map(messageOf).join("; ")}`, { cause: problems[0], advice: `Try again: minikube delete${name === DEFAULT_PROFILE ? "" : ` -p ${name}`}` });
+      const folder = home.machine(machine);
+      if (!(await statIfExists(folder))) continue;
+      report.info("deletingHost", `Removing ${folder} ...`);
+      await rm(folder, { recursive: true, force: true });
     }
     report.end();
-    await profiles.remove(name);
-    await kubeconfig.remove(name);
-    if ((await settings.get("profile")) === name) await settings.unset("profile");
+    if (known) await profiles.remove(name);
     report.info("deleted", `Removed all traces of the "${name}" cluster.`);
     return found;
   } finally {
@@ -77,11 +67,26 @@ export async function deleteCluster(context: Context, name: string): Promise<boo
   }
 }
 
-/**
- * Deletes all clusters that this home folder knows. Gives back their names.
- *
- * @param strays also delete the containers, volumes and networks of clusters whose profile is gone or in another home folder
- */
+/** Inventory all resources before removing any. Finish all container removals before touching their storage. */
+async function removeResources(context: Context, engine: Engine, name?: string, config?: ClusterConfig) {
+  const [containers, volumes, networks] = await completeAll([
+    engine.resources("container", name), engine.resources("volume", name), engine.resources("network", name),
+  ] as const);
+  for (const machine of config?.Nodes.map((node) => machineName(config, node)) ?? []) {
+    if (!containers.includes(machine) && await engine.state(machine) !== "missing") {
+      throw new MinikubeError("GUEST_DELETION", `Container ${machine} belongs to another owner`);
+    }
+  }
+  await completeAll(containers.map(async (machine) => {
+    context.report.info("deletingHost", `Deleting container "${machine}" ...`);
+    await engine.removeNode(machine, name);
+  }));
+  for (const volume of volumes) await engine.run(["volume", "rm", volume]);
+  for (const network of networks) await engine.run(["network", "rm", network]);
+  return { containers, found: containers.length + volumes.length + networks.length > 0 };
+}
+
+/** Deletes every profile in this home. The CLI can also request labeled leftovers across homes. */
 export async function deleteAllClusters(context: Context, strays = false): Promise<string[]> {
   const names = (await context.profiles.list()).map((profile) => profile.name);
   const problems: unknown[] = [];
@@ -93,18 +98,12 @@ export async function deleteAllClusters(context: Context, strays = false): Promi
       problems.push(error);
     }
   }
-  for (const driver of strays ? DRIVERS : []) {
-    const engine = context.engine(driver);
-    if (!engine.isInstalled()) continue;
-    const label = `${CREATED_BY_LABEL}=true`;
-    for (const name of await engine.listByLabel("container", label)) {
-      await engine.removeNode(name).catch((error: unknown) => problems.push(error));
-    }
-    for (const kind of ["volume", "network"] as const) {
-      const left = await engine.removeByLabel(kind, label);
-      if (left.length > 0) problems.push(new MinikubeError("GUEST_DELETION", `cannot remove ${left.join(", ")}`));
+  if (problems.length > 0) throw new MinikubeError("GUEST_DELETION", `Failed to delete all clusters: ${problems.map(messageOf).join("; ")}`, { cause: problems[0] });
+  if (strays) {
+    for (const driver of DRIVERS) {
+      const engine = context.engine(driver);
+      if (engine.isInstalled()) await removeResources(context, engine);
     }
   }
-  if (problems.length > 0) throw new MinikubeError("GUEST_DELETION", `Failed to delete all clusters: ${problems.map(messageOf).join("; ")}`, { cause: problems[0] });
   return names;
 }

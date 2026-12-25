@@ -26,9 +26,9 @@ export function numberToIp(value: number): string {
 
 /** Parses `address[/prefix]`; `/24` is the default prefix. */
 export function parseNetwork(text: string): Network4 {
-  const [ip = "", bits] = text.split("/");
+  const [ip = "", bits, extra] = text.split("/");
   const prefix = bits === undefined ? 24 : Number(bits);
-  if (!isIPv4(ip) || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) {
+  if (!isIPv4(ip) || extra !== undefined || (bits !== undefined && !/^\d{1,2}$/.test(bits)) || prefix > 32) {
     throw new MinikubeError("MK_USAGE", `${JSON.stringify(text)} is not an IPv4 network: use a form such as 192.168.49.0/24`);
   }
   const size = 2 ** (32 - prefix);

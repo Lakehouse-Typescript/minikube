@@ -156,6 +156,21 @@ users:
     assert.equal(await readFile(path, "utf8"), "a: b: c");
   });
 
+  it("preserves unrelated contexts and shared cluster and user entries", async () => {
+    const path = join(folder, "shared");
+    await writeFile(path, existing);
+    const kubeconfig = new Kubeconfig(path);
+    assert.equal(await kubeconfig.remove("work"), false);
+    assert.equal(await readFile(path, "utf8"), existing);
+    await kubeconfig.set({ name: "demo", server: "https://demo", files });
+    const text = await readFile(path, "utf8");
+    await writeFile(path, text.replace("contexts:", "contexts:\n  - name: alias\n    context: {cluster: demo, user: demo}"));
+    assert.equal(await kubeconfig.remove("demo"), true);
+    const result = parse(await readFile(path, "utf8")) as Record<string, { name: string }[]>;
+    assert.deepEqual(result.contexts?.map(({ name }) => name), ["alias", "work"]);
+    for (const section of ["clusters", "users"]) assert.ok(result[section]?.some(({ name }) => name === "demo"));
+  });
+
   it("can hold the certificates itself", () => {
     const value = parse(embeddedKubeconfig("demo", "https://x", { ca: "A", cert: "B", key: "C" })) as { users: { user: Record<string, string> }[] };
     assert.deepEqual(value.users[0]?.user, { "client-certificate-data": "Qg==", "client-key-data": "Qw==" });

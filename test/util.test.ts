@@ -66,7 +66,7 @@ describe("networks", () => {
     assert.equal(contains(parseNetwork("192.168.49.0/24"), "192.168.49.255"), true);
     assert.equal(addressAt(parseNetwork("192.168.255.0/24"), 256), "192.169.0.0");
     assert.deepEqual(["10.1.1.1", "172.31.0.1", "172.32.0.1", "192.168.1.1", "8.8.8.8", "::1"].map(isPrivateIp), [true, true, false, true, false, false]);
-    for (const text of ["1.2.3", "1.2.3.4/33", "x/24", "1.2.3.4/x"]) assert.throws(() => parseNetwork(text), usage, text);
+    for (const text of ["1.2.3", "1.2.3.4/33", "x/24", "1.2.3.4/x", "1.2.3.4/", "1.2.3.4/2/4", "1.2.3.4/2e1", "1.2.3.4/+4"]) assert.throws(() => parseNetwork(text), usage, text);
   });
 });
 

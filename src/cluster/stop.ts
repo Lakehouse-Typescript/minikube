@@ -1,6 +1,6 @@
 import { machineName, type ClusterConfig, type NodeConfig } from "../config/types.js";
 import { MinikubeError, isMinikubeError, messageOf } from "../errors.js";
-import { retry } from "../util/async.js";
+import { completeAll, retry } from "../util/async.js";
 import { stopBackground } from "./background.js";
 import type { Context } from "./context.js";
 
@@ -9,7 +9,7 @@ export async function stopNode(context: Context, config: ClusterConfig, node: No
   const { report, signal } = context;
   const engine = context.engine(config.Driver);
   const name = machineName(config, node);
-  const state = await engine.state(name);
+  const state = await engine.state(name, config.Name);
   if (state === "missing") {
     report.info("meh", `"${name}" does not exist, nothing to stop`);
     return false;
@@ -31,26 +31,28 @@ export async function stopNode(context: Context, config: ClusterConfig, node: No
 
 /** Stops a cluster and keeps its data. Gives back how many nodes it stopped. */
 export async function stopCluster(context: Context, name: string, options: { keepContext?: boolean | undefined } = {}): Promise<number> {
-  const { home, profiles, report, kubeconfig } = context;
-  const config = await profiles.require(name);
-  report.begin("stop", home.eventLog(name));
-  try {
-    await stopBackground(context, name);
-    if (config.ScheduledStop) {
-      config.ScheduledStop = null;
-      await profiles.save(config);
+  return context.profiles.withLock(name, context.signal, async () => {
+    const { home, profiles, report, kubeconfig } = context;
+    const config = await profiles.require(name);
+    report.begin("stop", home.eventLog(name));
+    try {
+      await stopBackground(context, name);
+      if (config.ScheduledStop) {
+        config.ScheduledStop = null;
+        await profiles.save(config);
+      }
+      // Workers go first, so that their last messages still reach a control plane.
+      const workers = await completeAll(config.Nodes.filter((node) => !node.ControlPlane).map((node) => stopNode(context, config, node)));
+      const planes = await completeAll(config.Nodes.filter((node) => node.ControlPlane).map((node) => stopNode(context, config, node)));
+      if (!options.keepContext) await kubeconfig.remove(name);
+      const count = [...workers, ...planes].filter(Boolean).length;
+      report.reach("Done", "stopped", `${count} node${count === 1 ? "" : "s"} stopped.`);
+      return count;
+    } catch (error) {
+      if (error instanceof MinikubeError) report.recordFailure(error);
+      throw error;
+    } finally {
+      report.end();
     }
-    // Workers go first, so that their last messages still reach a control plane.
-    const workers = await Promise.all(config.Nodes.filter((node) => !node.ControlPlane).map((node) => stopNode(context, config, node)));
-    const planes = await Promise.all(config.Nodes.filter((node) => node.ControlPlane).map((node) => stopNode(context, config, node)));
-    if (!options.keepContext) await kubeconfig.remove(name);
-    const count = [...workers, ...planes].filter(Boolean).length;
-    report.reach("Done", "stopped", `${count} node${count === 1 ? "" : "s"} stopped.`);
-    return count;
-  } catch (error) {
-    if (error instanceof MinikubeError) report.recordFailure(error);
-    throw error;
-  } finally {
-    report.end();
-  }
+  });
 }

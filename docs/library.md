@@ -6,8 +6,8 @@ import { Minikube } from "minikube";
 const minikube = new Minikube();
 ```
 
-`Minikube` makes and finds clusters. `Cluster` works with one of them. Neither keeps anything in memory: each call looks at the
-cluster as it is, so you can use the command line on the same cluster at the same time.
+`Minikube` makes and finds clusters. `Cluster` reads the current profile on each call. The CLI and library take turns
+when starting, stopping, pausing, deleting or changing nodes in the same profile. Separate profiles can run in parallel.
 
 - [Settings](#settings)
 - [Start, find and delete](#start-find-and-delete)
@@ -221,6 +221,13 @@ try {
 
 ## Test suites
 
+`startTemporary()` picks a unique name and preserves the current kubeconfig context. For a custom name, choose one
+that is free in both the minikube home and the kubeconfig. Use `start({ dryRun: true })` to check options and
+`download()` to prepare the cache. A temporary cluster always performs a full start.
+
+With `await using`, cleanup runs even after cancellation. If cleanup needs a retry, the error includes the profile name
+and the command to run. Reusing a name after deletion gives the new cluster its own lifetime.
+
 Making a cluster takes a while, so a test suite usually shares one and gives each test a namespace of its own.
 
 ```ts
@@ -229,11 +236,13 @@ import { Minikube, type TemporaryCluster } from "minikube";
 
 describe("the operator", () => {
   let cluster: TemporaryCluster;
+  let dispose: (() => Promise<void>) | undefined;
   before(async () => {
     cluster = await new Minikube().startTemporary();
+    dispose = () => cluster[Symbol.asyncDispose]();
     await cluster.images.build({ source: ".", tag: "operator:test" });
   });
-  after(() => cluster[Symbol.asyncDispose]());
+  after(() => dispose?.());
 
   it("runs", async () => {
     await cluster.kubectl(["create", "namespace", "one"]);

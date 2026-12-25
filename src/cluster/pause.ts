@@ -1,5 +1,6 @@
 import type { ClusterConfig } from "../config/types.js";
 import { MinikubeError, isMinikubeError, messageOf } from "../errors.js";
+import { completeAll } from "../util/async.js";
 import type { Runtime } from "../runtime/index.js";
 import type { NodeRunner } from "../node/runner.js";
 import type { Context } from "./context.js";
@@ -55,28 +56,30 @@ interface Change {
 }
 
 async function change(context: Context, name: string, options: PauseOptions, how: Change): Promise<number> {
-  const { profiles, report, home } = context;
-  const config = await profiles.require(name);
-  const namespaces = options.namespaces === "all" ? [] : options.namespaces ?? DEFAULT_PAUSED_NAMESPACES;
-  if (options.namespaces !== "all" && namespaces.length === 0) throw new MinikubeError("MK_USAGE", "Use -A to specify all namespaces");
-  await context.healthyControlPlane(config);
-  report.begin(how.operation, home.eventLog(name));
-  try {
-    const counts = await Promise.all((await context.runningNodes(config)).map(async ({ runner, runtime }) => {
-      report.reach(how.step, "pause", `${how.verb} node ${runner.name} ... `);
-      try {
-        return await how.act(runner, runtime, namespaces);
-      } catch (error) {
-        if (isMinikubeError(error, "MK_INTERRUPTED")) throw error;
-        throw new MinikubeError("GUEST_PAUSE", `${how.verb} ${runner.name} failed: ${messageOf(error)}`, { cause: error });
-      }
-    }));
-    const total = counts.reduce((sum, count) => sum + count, 0);
-    report.reach("Done", "unpause", `${how.done} ${total} containers${namespaces.length > 0 ? ` in: ${namespaces.join(", ")}` : ""}`);
-    return total;
-  } finally {
-    report.end();
-  }
+  return context.profiles.withLock(name, context.signal, async () => {
+    const { profiles, report, home } = context;
+    const config = await profiles.require(name);
+    const namespaces = options.namespaces === "all" ? [] : options.namespaces ?? DEFAULT_PAUSED_NAMESPACES;
+    if (options.namespaces !== "all" && namespaces.length === 0) throw new MinikubeError("MK_USAGE", "Use -A to specify all namespaces");
+    await context.healthyControlPlane(config);
+    report.begin(how.operation, home.eventLog(name));
+    try {
+      const counts = await completeAll((await context.runningNodes(config)).map(async ({ runner, runtime }) => {
+        report.reach(how.step, "pause", `${how.verb} node ${runner.name} ... `);
+        try {
+          return await how.act(runner, runtime, namespaces);
+        } catch (error) {
+          if (isMinikubeError(error, "MK_INTERRUPTED")) throw error;
+          throw new MinikubeError("GUEST_PAUSE", `${how.verb} ${runner.name} failed: ${messageOf(error)}`, { cause: error });
+        }
+      }));
+      const total = counts.reduce((sum, count) => sum + count, 0);
+      report.reach("Done", "unpause", `${how.done} ${total} containers${namespaces.length > 0 ? ` in: ${namespaces.join(", ")}` : ""}`);
+      return total;
+    } finally {
+      report.end();
+    }
+  });
 }
 
 /** Reports whether the system pods of a cluster are frozen. */

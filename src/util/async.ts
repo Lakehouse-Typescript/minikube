@@ -19,6 +19,16 @@ export function throwIfAborted(signal: AbortSignal | undefined): void {
   throw new MinikubeError("MK_INTERRUPTED", "The operation was cancelled", { cause: reason });
 }
 
+/** Wait for sibling operations to finish before a caller can retry or roll back a failed change. */
+export async function completeAll<T extends readonly unknown[]>(work: T): Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }> {
+  try {
+    return await Promise.all(work);
+  } catch (error) {
+    await Promise.allSettled(work);
+    throw error;
+  }
+}
+
 /** Limits for {@link retry}. */
 export interface RetryOptions {
   /** Give up after this many milliseconds. */

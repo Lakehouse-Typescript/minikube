@@ -6,7 +6,7 @@ import { poll } from "../util/async.js";
 import { run, which, type CommandResult, type RunOptions } from "../util/exec.js";
 import { ifExists } from "../util/fs.js";
 import type { Logger } from "../util/log.js";
-import { addressAt, contains, overlaps, parseNetwork, type Network4 } from "../util/net.js";
+import { overlaps, parseNetwork, type Network4 } from "../util/net.js";
 import { KIC_BASE_IMAGE, KIC_FALLBACK_IMAGES } from "../version.js";
 
 /** Marks everything minikube makes. */
@@ -15,6 +15,11 @@ export const CREATED_BY_LABEL = "created_by.minikube.sigs.k8s.io";
 export const PROFILE_LABEL = "name.minikube.sigs.k8s.io";
 const ROLE_LABEL = "role.minikube.sigs.k8s.io";
 const MODE_LABEL = "mode.minikube.sigs.k8s.io";
+
+function matchesOwner(json: string, profile?: string): boolean {
+  const labels = JSON.parse(json) as Record<string, string> | null;
+  return labels?.[CREATED_BY_LABEL] === "true" && (profile === undefined || labels[PROFILE_LABEL] === profile);
+}
 
 /** What the option `--network` of the engines does not take as a name. */
 const RESERVED_NETWORKS = new Set(["bridge", "container", "default", "host", "none", "ns", "pasta", "pod", "private", "slirp4netns"]);
@@ -194,7 +199,7 @@ export class Engine {
   }
 
   /** Makes the bridge network of a cluster unless it is there, and gives back its subnet. */
-  async ensureNetwork(name: string, options: { subnet?: string; staticIp?: string } = {}): Promise<Network4> {
+  async ensureNetwork(name: string, options: { subnet?: string; staticIp?: string; profile?: string } = {}): Promise<Network4> {
     if (RESERVED_NETWORKS.has(name)) {
       throw new MinikubeError("MK_USAGE", `"${name}" cannot be the name of a cluster's network, since it has a meaning of its own for ${this.driver}`, { advice: "Choose another name for the cluster with --profile, or for its network with --network" });
     }
@@ -215,7 +220,7 @@ export class Engine {
       const engineOptions = this.driver === "docker" ? ["-o", "--ip-masq", "-o", "--icc", ...(mtu > 0 ? ["-o", `com.docker.network.driver.mtu=${mtu}`] : [])] : [];
       const { status, stderr } = await this.run([
         "network", "create", "--driver=bridge", `--subnet=${candidate.cidr}`, `--gateway=${candidate.gateway}`, ...engineOptions,
-        `--label=${CREATED_BY_LABEL}=true`, `--label=${PROFILE_LABEL}=${name}`, name,
+        `--label=${CREATED_BY_LABEL}=true`, `--label=${PROFILE_LABEL}=${options.profile ?? name}`, name,
       ], { allowFailure: true });
       if (status === 0) return candidate;
       lastFailure = stderr.trim();
@@ -254,9 +259,14 @@ export class Engine {
 
   /** Makes the volume that holds `/var` of a node. */
   async ensureVolume(name: string, profile: string): Promise<void> {
+    // Docker can return an existing volume as a success. Podman reports a name conflict instead.
     const { status, stderr } = await this.run(["volume", "create", "--label", `${PROFILE_LABEL}=${profile}`, "--label", `${CREATED_BY_LABEL}=true`, name], { allowFailure: true });
-    // Docker is content with a volume that is there, Podman is not.
     if (status !== 0 && !/already exists/i.test(stderr)) throw new MinikubeError("GUEST_PROVISION", `cannot create volume ${name}: ${stderr.trim()}`);
+    const inspected = await this.run(["volume", "inspect", name]);
+    const [volume] = JSON.parse(inspected.stdout) as { Labels?: Record<string, string> | null }[];
+    if (volume?.Labels?.[CREATED_BY_LABEL] !== "true" || volume.Labels[PROFILE_LABEL] !== profile) {
+      throw new MinikubeError("MK_USAGE", `Volume ${name} already exists and belongs to another owner`, { advice: "Choose a different profile name" });
+    }
   }
 
   /** Reports whether an image is there. */
@@ -281,14 +291,18 @@ export class Engine {
 
   // --- containers -------------------------------------------------------------------------
 
-  /** State of a container. */
-  async state(name: string): Promise<ContainerState> {
-    const { status, stdout, stderr } = await this.run(["container", "inspect", name, "--format", "{{.State.Status}}"], { allowFailure: true });
+  /** Check the owner in the same inspection when a profile expects to operate on this node. */
+  async state(name: string, profile?: string): Promise<ContainerState> {
+    const format = profile === undefined ? "{{.State.Status}}" : "{{.State.Status}}\n{{json .Config.Labels}}";
+    const { status, stdout, stderr } = await this.run(["container", "inspect", name, "--format", format], { allowFailure: true });
     if (status !== 0) {
       if (/no such container|no container with name|no such object/i.test(stderr)) return "missing";
       throw this.unavailable(stderr.trim());
     }
-    const value = stdout.trim();
+    const [value, labels] = stdout.trim().split(/\r?\n/);
+    if (profile !== undefined && (!labels || !matchesOwner(labels, profile))) {
+      throw new MinikubeError("GUEST_NOT_RUNNING", `Container ${name} does not belong to profile ${profile}`);
+    }
     return value === "running" ? "running" : value === "paused" ? "paused" : "stopped";
   }
 
@@ -372,17 +386,17 @@ export class Engine {
   }
 
   /** Reports whether minikube made a container. */
-  async isOurs(name: string): Promise<boolean> {
-    const { status, stdout } = await this.run(["container", "inspect", name, "--format", `{{index .Config.Labels "${CREATED_BY_LABEL}"}}`], { allowFailure: true });
-    return status === 0 && stdout.trim() === "true";
+  async isOurs(name: string, profile?: string): Promise<boolean> {
+    const { stdout } = await this.run(["container", "inspect", name, "--format", "{{json .Config.Labels}}"]);
+    return matchesOwner(stdout, profile);
   }
 
-  /** Removes a node container and its volume. */
-  async removeNode(name: string): Promise<void> {
+  /** Removes a node container after checking its owner. */
+  async removeNode(name: string, profile?: string): Promise<void> {
     const state = await this.state(name);
     if (state !== "missing") {
-      if (!(await this.isOurs(name))) {
-        throw new MinikubeError("GUEST_DELETION", `container ${name} was not made by minikube, so it is left alone`, { advice: `If you do not need it, remove it yourself: ${this.driver} rm -f -v ${name}` });
+      if (!(await this.isOurs(name, profile))) {
+        throw new MinikubeError("GUEST_DELETION", `container ${name} was not made by minikube${profile ? ` for profile ${profile}` : ""}, so it is left alone`, { advice: `If you do not need it, remove it yourself: ${this.driver} rm -f -v ${name}` });
       }
       if (state === "paused") await this.run(["unpause", name], { allowFailure: true });
       if (state === "running") {
@@ -395,25 +409,13 @@ export class Engine {
     }
   }
 
-  /** Names of what carries a label. */
-  async listByLabel(kind: "container" | "network" | "volume", label: string): Promise<string[]> {
-    const args = {
-      container: ["ps", "-a", "--filter", `label=${label}`, "--format", "{{.Names}}"],
-      network: ["network", "ls", `--filter=label=${label}`, "--format", "{{.Name}}"],
-      volume: ["volume", "ls", "--filter", `label=${label}`, "--format", "{{.Name}}"],
-    }[kind];
-    const { stdout } = await this.run(args, { allowFailure: true });
+  /** Lists minikube resources. A failed listing must stay distinct from an empty one. */
+  async resources(kind: "container" | "network" | "volume", profile?: string): Promise<string[]> {
+    const filters = [`--filter=label=${CREATED_BY_LABEL}=true`];
+    if (profile !== undefined) filters.push(`--filter=label=${PROFILE_LABEL}=${profile}`);
+    const args = kind === "container" ? ["ps", "-a", ...filters, "--format", "{{.Names}}"] : [kind, "ls", ...filters, "--format", "{{.Name}}"];
+    const { stdout } = await this.run(args);
     return stdout.split("\n").map((line) => line.trim()).filter(Boolean);
-  }
-
-  /** Removes networks and volumes that carry a label. Gives back what could not be removed. */
-  async removeByLabel(kind: "network" | "volume", label: string): Promise<string[]> {
-    const failures: string[] = [];
-    for (const name of await this.listByLabel(kind, label)) {
-      const { status, stderr } = await this.run([kind, "rm", ...(kind === "volume" ? ["--force"] : []), name], { allowFailure: true });
-      if (status !== 0) failures.push(`${kind} ${name}: ${stderr.trim()}`);
-    }
-    return failures;
   }
 
   /** Addresses of a running container. */
@@ -509,11 +511,4 @@ function podmanInfo(raw: Record<string, unknown>): EngineInfo {
     cpuLimit: limits("cpu"),
     errors: [],
   };
-}
-
-/** Address of the n-th node in the network of a cluster. */
-export function nodeAddress(network: Network4, number: number): string {
-  const ip = addressAt(network, 1 + number);
-  if (!contains(network, ip) || number > 252) throw new MinikubeError("GUEST_NODE_ADD", `network ${network.cidr} has no address left for node ${number}`);
-  return ip;
 }

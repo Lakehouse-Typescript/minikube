@@ -1,7 +1,7 @@
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { MinikubeError, messageOf } from "../errors.js";
-import { errnoOf, ifExists, readIfExists, statIfExists, writeFileAtomic } from "../util/fs.js";
+import { errnoOf, ifExists, readIfExists, statIfExists, withFileLock, writeFileAtomic } from "../util/fs.js";
 import type { MinikubeHome } from "./home.js";
 import { machineName, type ClusterConfig, type NodeConfig } from "./types.js";
 
@@ -25,6 +25,12 @@ export function assertProfileName(name: string): void {
 /** Reads and writes `profiles/<name>/config.json`. */
 export class ProfileStore {
   constructor(private readonly home: MinikubeHome) {}
+
+  /** Serializes changes to one cluster across library calls and CLI processes. */
+  withLock<T>(name: string, signal: AbortSignal | undefined, action: () => Promise<T>): Promise<T> {
+    assertProfileName(name);
+    return withFileLock(this.home.join("locks", `start-${name}`), action, { timeout: 30 * 60_000, signal });
+  }
 
   private path(name: string): string {
     assertProfileName(name);
@@ -51,7 +57,7 @@ export class ProfileStore {
         advice: `Remove the broken cluster: minikube delete -p ${name}`,
       });
     }
-    if (!isClusterConfig(value)) {
+    if (!isClusterConfig(value) || value.Name !== name) {
       throw new MinikubeError("HOST_CONFIG_LOAD", `${path} does not describe a cluster`, { advice: `Remove the broken cluster: minikube delete -p ${name}` });
     }
     return value;
@@ -119,5 +125,6 @@ function isClusterConfig(value: unknown): value is ClusterConfig {
   if (value === null || typeof value !== "object") return false;
   const config = value as Partial<ClusterConfig>;
   return typeof config.Name === "string" && config.Name !== "" && typeof config.Driver === "string" && Array.isArray(config.Nodes) &&
-    config.Nodes.length > 0 && typeof (config.KubernetesConfig ?? undefined) === "object";
+    config.Nodes.length > 0 && config.Nodes.every((node: unknown) => node !== null && typeof node === "object" && "Name" in node && typeof node.Name === "string" && /^[a-zA-Z0-9-]*$/.test(node.Name)) &&
+    typeof (config.KubernetesConfig ?? undefined) === "object" && !Array.isArray(config.KubernetesConfig);
 }

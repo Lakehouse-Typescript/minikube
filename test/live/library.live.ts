@@ -8,8 +8,12 @@ import { buildContext, folder, kubeconfig, manifest, minikube, settings } from "
 
 describe("the library with a real cluster", () => {
   let cluster: TemporaryCluster;
-  before(async () => { cluster = await minikube.startTemporary(settings); });
-  after(() => cluster[Symbol.asyncDispose]());
+  let dispose: (() => Promise<void>) | undefined;
+  before(async () => {
+    cluster = await minikube.startTemporary(settings);
+    dispose = () => cluster[Symbol.asyncDispose]();
+  });
+  after(() => dispose?.());
 
   it("runs Kubernetes, and leaves the context of the user alone", async () => {
     const status = await cluster.status();

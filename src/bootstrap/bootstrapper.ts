@@ -11,7 +11,7 @@ import type { NodeFile, NodeRunner } from "../node/runner.js";
 import type { Reporter } from "../output/reporter.js";
 import { CONTROL_PLANE_ALIAS, NODE_CERTS, type CertificateStore } from "../pki/certificates.js";
 import type { Runtime } from "../runtime/index.js";
-import { retry } from "../util/async.js";
+import { completeAll, retry } from "../util/async.js";
 import { shellQuote } from "../util/exec.js";
 import { atLeast, compareVersions } from "../util/semver.js";
 import { listFiles } from "../util/walk.js";
@@ -68,7 +68,7 @@ export class Bootstrapper {
     const facts = { socket: runtime.socket.replace(/^unix:\/\//, ""), cgroupDriver: this.options.cgroupDriver };
     const isPrimary = node.ControlPlane && primaryNode(config)?.Name === node.Name;
     const { downloader, report, preload } = this.options;
-    await Promise.all([this.installBinaries(runner), ensureImages({ config, node, runner, runtime, downloader, report, preload })]);
+    await completeAll([this.installBinaries(runner), ensureImages({ config, node, runner, runtime, downloader, report, preload })]);
     const units = kubeletUnits(config, node, facts);
     const files: NodeFile[] = [...units, ...(await certificates.nodeFiles(config, node, daemonHost))];
     const authorities = await certificates.extraAuthorities();
@@ -125,7 +125,7 @@ if [ -f /var/lib/kubelet/config.yaml ]; then systemctl ${restart ? "restart" : "
     const folder = binaryFolder(this.version);
     if (await runner.succeeds(`cd ${folder} && [ -x kubeadm ] && [ -x kubectl ] && [ -x kubelet ]`)) return;
     const { downloader, config } = this.options;
-    const paths = await Promise.all((["kubeadm", "kubectl", "kubelet"] as const).map((name) => downloader.binary(name, this.version, "linux", engineArch(), config.BinaryMirror)));
+    const paths = await completeAll((["kubeadm", "kubectl", "kubelet"] as const).map((name) => downloader.binary(name, this.version, "linux", engineArch(), config.BinaryMirror)));
     await runner.script(`mkdir -p ${folder}`);
     for (const path of paths) await runner.engine.run(["cp", path, `${runner.name}:${folder}/`]);
     await runner.script(`chown root:root ${folder}/* && chmod 0755 ${folder}/*`);
@@ -157,15 +157,10 @@ if [ -f /var/lib/kubelet/config.yaml ]; then systemctl ${restart ? "restart" : "
   /** Starts the first control plane: brings an existing one back, or makes a new one. */
   async startControlPlane(runner: NodeRunner, runtime: Runtime, client: KubeClient): Promise<"created" | "restarted"> {
     await runtime.unpause(["kube-system"]).catch(() => 0);
-    if (await runner.succeeds("test -f /var/lib/kubelet/kubeadm-flags.env && test -f /var/lib/kubelet/config.yaml && test -d /var/lib/minikube/etcd/member")) {
-      try {
-        await this.restart(runner, runtime, client);
-        return "restarted";
-      } catch (error) {
-        if (isMinikubeError(error, "MK_INTERRUPTED")) throw error;
-        this.options.report.problem("embarrassed", `Unable to restart control-plane node(s), will reset cluster: ${messageOf(error)}`);
-        await this.reset(runner, runtime);
-      }
+    // A missing kubelet config can be repaired. An existing etcd member holds the user's cluster.
+    if (await runner.output("if [ -d /var/lib/minikube/etcd/member ]; then echo existing; fi") === "existing") {
+      await this.restart(runner, runtime, client);
+      return "restarted";
     }
     await runner.script(`cp ${KUBEADM_YAML}.new ${KUBEADM_YAML}`);
     try {
@@ -178,7 +173,7 @@ if [ -f /var/lib/kubelet/config.yaml ]; then systemctl ${restart ? "restart" : "
     }
     await this.applyNetwork(runner, true);
     const primary = primaryNode(this.options.config)!;
-    await Promise.all([
+    await completeAll([
       this.grantSystemAccounts(runner),
       this.labelNode(primary, runner),
       runner.script(`pid=$(pgrep kube-apiserver) && { grep -q '^-' /proc/$pid/oom_adj || echo -10 > /proc/$pid/oom_adj; }`, { allowFailure: true }),
@@ -238,16 +233,17 @@ done`;
 
   private async restart(runner: NodeRunner, runtime: Runtime, client: KubeClient): Promise<void> {
     const { config, signal, report } = this.options;
-    if (await runner.succeeds(`diff -q ${KUBEADM_YAML} ${KUBEADM_YAML}.new >/dev/null`)) return;
+    if (await runner.succeeds(`test -f /var/lib/kubelet/kubeadm-flags.env && test -f /var/lib/kubelet/config.yaml && diff -q ${KUBEADM_YAML} ${KUBEADM_YAML}.new >/dev/null`)) return;
     report.info("restarting", "The configuration of the cluster has changed, so its control plane is set up again ...");
     // A kubelet that still runs would start the old API server again, which then keeps the port from the new one.
-    await runner.script("systemctl stop kubelet || true", { timeout: 120_000 });
+    await runner.script("systemctl stop kubelet", { timeout: 120_000 });
     await runtime.stopContainers(["kube-system"]).catch(() => undefined);
+    // Start kubelet last so it sees one generation of static pods and mounts the right etcd volumes.
     const phase = (name: string): string => `run_twice ${this.kubeadm} init phase ${name} --config ${KUBEADM_YAML}.new`;
     await runner.script(`
 run_twice() { "$@" >/tmp/kubeadm.log 2>&1 || "$@" >/tmp/kubeadm.log 2>&1 || { cat /tmp/kubeadm.log >&2; return 1; }; }
 ${this.staleConfigScript()}
-${["certs all", "kubeconfig all", "kubelet-start", "control-plane all", "etcd local"].map(phase).join("\n")}`, { timeout: 180_000 });
+${["certs all", "kubeconfig all", "control-plane all", "etcd local", "kubelet-start"].map(phase).join("\n")}`, { timeout: 180_000 });
     await waitForApiServer(client, this.version, { timeout: 360_000, signal });
     await this.applyNetwork(runner, false);
     await waitForSystemPods(client, { timeout: 360_000, signal });

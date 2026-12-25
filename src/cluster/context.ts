@@ -143,7 +143,7 @@ export class Context {
     const engine = this.engine(config.Driver);
     let last = "missing";
     for (const node of controlPlanes(config)) {
-      last = await engine.state(machineName(config, node));
+      last = await engine.state(machineName(config, node), config.Name);
       if (last === "running") return { node, runner: this.runner(config, node) };
     }
     throw new MinikubeError("GUEST_NOT_RUNNING", last === "missing" ? `The control-plane node ${config.Name} does not exist` : `The control-plane node ${config.Name} is not running: host is ${last}`, {
@@ -154,7 +154,7 @@ export class Context {
   /** The nodes of a cluster that run, with what is needed to work with them. */
   async runningNodes(config: ClusterConfig): Promise<{ node: NodeConfig; runner: NodeRunner; runtime: Runtime }[]> {
     const engine = this.engine(config.Driver);
-    const states = await Promise.all(config.Nodes.map((node) => engine.state(machineName(config, node))));
+    const states = await Promise.all(config.Nodes.map((node) => engine.state(machineName(config, node), config.Name)));
     const running = config.Nodes.filter((_, index) => states[index] === "running");
     if (running.length === 0) {
       throw new MinikubeError("GUEST_NOT_RUNNING", `No node of cluster ${config.Name} is running`, { advice: `To start the cluster, run: "minikube start${profileFlag(config.Name)}"` });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { after, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildContext, folder, home, kubeconfig, manifest, minikube, settings } from "./common.js";
 
@@ -25,10 +25,14 @@ async function cli(words: readonly string[], options: { status?: number; input?:
 const start = (...words: string[]): Promise<string> => cli(["start", `--driver=${settings.driver}`, `--container-runtime=${settings.containerRuntime}`, "--memory=2200", ...(settings.baseImage ? [`--base-image=${settings.baseImage}`] : []), ...(settings.force ? ["--force"] : []), ...words]);
 
 describe("the command line with a real cluster", () => {
-  after(() => minikube.delete(NAME));
+  let output: string;
+  before(async () => { output = await start("--nodes=2", "--kubernetes-version=v1.36.0"); });
+  after(async () => {
+    if ((await minikube.clusters()).some(({ name }) => name === NAME)) await minikube.delete(NAME);
+  });
 
   it("starts two nodes with an older Kubernetes", async () => {
-    assert.match(await start("--nodes=2", "--kubernetes-version=v1.36.0"), /Done! kubectl is now configured to use/);
+    assert.match(output, /Done! kubectl is now configured to use/);
     const nodes = await cli(["kubectl", "--", "get", "nodes"]);
     assert.equal(nodes.match(/ Ready .* v1\.36\.0/g)?.length, 2, nodes);
     assert.match(await cli(["status"]), /host: Running\nkubelet: Running\napiserver: Running\nkubeconfig: Configured/);

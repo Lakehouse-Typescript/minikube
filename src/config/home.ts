@@ -32,6 +32,11 @@ export class MinikubeHome {
     return this.join("machines", name);
   }
 
+  /** Identifies a temporary cluster across restarts and reuse of its name. */
+  temporaryId(name: string): string {
+    return join(this.profile(name), "temporary-id");
+  }
+
   /** Log of the last operation on a profile. */
   eventLog(name: string): string {
     return this.join("profiles", name, "events.json");

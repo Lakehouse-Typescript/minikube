@@ -31,47 +31,49 @@ export function findNode(config: ClusterConfig, name: string): NodeConfig {
 
 /** Adds a node to a cluster and waits until it is ready. */
 export async function addClusterNode(context: Context, name: string, options: AddNodeOptions = {}): Promise<NodeConfig> {
-  const { profiles, report, home } = context;
-  const config = await profiles.require(name);
-  await context.healthyControlPlane(config);
-  const controlPlane = options.controlPlane ?? false;
-  if (controlPlane && !isHighlyAvailable(config)) {
-    throw new MinikubeError("GUEST_NODE_ADD", "Adding a control-plane node to a non-HA (non-multi-control plane) cluster is not currently supported. Please first delete the cluster and use 'minikube start --ha' to create new one.");
-  }
-  const { CNI: network, EnableDefaultCNI } = config.KubernetesConfig;
-  const isBridge = config.Nodes.length === 1 && choosePodNetwork(config) === "bridge";
-  if (isBridge && (network === "bridge" || EnableDefaultCNI)) {
-    throw new MinikubeError("ENV_MULTINODE_CONFLICT", "The bridge CNI of this cluster only works on a single node", { advice: `Make a cluster for several nodes: minikube delete${profileFlag(name)} && minikube start${profileFlag(name)} --nodes 2` });
-  }
-  const number = Math.max(...config.Nodes.map(nodeNumber)) + 1;
-  const node: NodeConfig = {
-    Name: nodeName(number), IP: "", Port: controlPlane ? config.APIServerPort : 0, KubernetesVersion: config.KubernetesConfig.KubernetesVersion,
-    ContainerRuntime: config.KubernetesConfig.ContainerRuntime, ControlPlane: controlPlane, Worker: options.worker ?? true,
-  };
-  await profiles.assertNameIsFree(machineName(config, node));
-  if (await profiles.exists(machineName(config, node))) throw new MinikubeError("GUEST_NODE_ADD", `There is a cluster named ${machineName(config, node)}, so the node cannot have this name`);
-  report.begin("start", home.eventLog(name));
-  try {
-    const roles = [...(node.Worker ? ["worker"] : []), ...(controlPlane ? ["control-plane"] : [])];
-    report.reach("Initial Minikube Setup", "happy", `Adding node ${node.Name} to cluster ${name} as [${roles.join(" ")}]`);
-    if (isBridge) await widenNetwork(context, config);
-    config.Nodes.push(node);
-    try {
-      await addNode(context, config, node);
-    } catch (error) {
-      if (!options.deleteOnFailure || isMinikubeError(error, "MK_INTERRUPTED")) throw error;
-      report.warning(`Node ${node.Name} failed to start, deleting and trying again: ${messageOf(error)}`);
-      await removeMachine(context, config, node);
-      await addNode(context, config, node);
+  return context.profiles.withLock(name, context.signal, async () => {
+    const { profiles, report, home } = context;
+    const config = await profiles.require(name);
+    await context.healthyControlPlane(config);
+    const controlPlane = options.controlPlane ?? false;
+    if (controlPlane && !isHighlyAvailable(config)) {
+      throw new MinikubeError("GUEST_NODE_ADD", "Adding a control-plane node to a non-HA (non-multi-control plane) cluster is not currently supported. Please first delete the cluster and use 'minikube start --ha' to create new one.");
     }
-    report.reach("Done", "ready", `Successfully added ${node.Name} to ${name}!`);
-    return node;
-  } catch (error) {
-    if (error instanceof MinikubeError) report.recordFailure(error);
-    throw error;
-  } finally {
-    report.end();
-  }
+    const { CNI: network, EnableDefaultCNI } = config.KubernetesConfig;
+    const isBridge = config.Nodes.length === 1 && choosePodNetwork(config) === "bridge";
+    if (isBridge && (network === "bridge" || EnableDefaultCNI)) {
+      throw new MinikubeError("ENV_MULTINODE_CONFLICT", "The bridge CNI of this cluster only works on a single node", { advice: `Make a cluster for several nodes: minikube delete${profileFlag(name)} && minikube start${profileFlag(name)} --nodes 2` });
+    }
+    const number = Math.max(...config.Nodes.map(nodeNumber)) + 1;
+    const node: NodeConfig = {
+      Name: nodeName(number), IP: "", Port: controlPlane ? config.APIServerPort : 0, KubernetesVersion: config.KubernetesConfig.KubernetesVersion,
+      ContainerRuntime: config.KubernetesConfig.ContainerRuntime, ControlPlane: controlPlane, Worker: options.worker ?? true,
+    };
+    await profiles.assertNameIsFree(machineName(config, node));
+    if (await profiles.exists(machineName(config, node))) throw new MinikubeError("GUEST_NODE_ADD", `There is a cluster named ${machineName(config, node)}, so the node cannot have this name`);
+    report.begin("start", home.eventLog(name));
+    try {
+      const roles = [...(node.Worker ? ["worker"] : []), ...(controlPlane ? ["control-plane"] : [])];
+      report.reach("Initial Minikube Setup", "happy", `Adding node ${node.Name} to cluster ${name} as [${roles.join(" ")}]`);
+      if (isBridge) await widenNetwork(context, config);
+      config.Nodes.push(node);
+      try {
+        await addNode(context, config, node);
+      } catch (error) {
+        if (!options.deleteOnFailure || isMinikubeError(error, "MK_INTERRUPTED")) throw error;
+        report.warning(`Node ${node.Name} failed to start, deleting and trying again: ${messageOf(error)}`);
+        await removeMachine(context, config, node);
+        await addNode(context, config, node);
+      }
+      report.reach("Done", "ready", `Successfully added ${node.Name} to ${name}!`);
+      return node;
+    } catch (error) {
+      if (error instanceof MinikubeError) report.recordFailure(error);
+      throw error;
+    } finally {
+      report.end();
+    }
+  });
 }
 
 /**
@@ -109,18 +111,25 @@ ip link delete bridge 2>/dev/null || true`, { timeout: 120_000 });
 
 /** Takes a node out of its cluster and removes it. */
 export async function deleteClusterNode(context: Context, name: string, wanted: string): Promise<void> {
-  const { profiles, report } = context;
-  const config = await profiles.require(name);
-  const node = findNode(config, wanted);
-  if (node === primaryNode(config)) {
-    throw new MinikubeError("GUEST_NODE_DELETE", `${machineName(config, node)} is the primary control-plane node, which a cluster cannot lose`, { advice: `To remove the whole cluster, run: minikube delete${profileFlag(name)}` });
-  }
-  report.progress("deletingHost", `Deleting node ${wanted} from cluster ${name}`);
-  if (hasKubernetes(config)) await leaveCluster(context, config, node);
-  await removeMachine(context, config, node);
-  config.Nodes = config.Nodes.filter((candidate) => candidate !== node);
-  await profiles.save(config);
-  report.progress("deleted", `Node ${wanted} was successfully deleted.`);
+  return context.profiles.withLock(name, context.signal, async () => {
+    const { profiles, report } = context;
+    const config = await profiles.require(name);
+    const node = findNode(config, wanted);
+    if (node === primaryNode(config)) {
+      throw new MinikubeError("GUEST_NODE_DELETE", `${machineName(config, node)} is the primary control-plane node, which a cluster cannot lose`, { advice: `To remove the whole cluster, run: minikube delete${profileFlag(name)}` });
+    }
+    const machine = machineName(config, node);
+    const engine = context.engine(config.Driver);
+    if (await engine.state(machine) !== "missing" && !(await engine.isOurs(machine, config.Name))) {
+      throw new MinikubeError("GUEST_NODE_DELETE", `Container ${machine} does not belong to profile ${name}`);
+    }
+    report.progress("deletingHost", `Deleting node ${wanted} from cluster ${name}`);
+    if (hasKubernetes(config)) await leaveCluster(context, config, node);
+    await removeMachine(context, config, node);
+    config.Nodes = config.Nodes.filter((candidate) => candidate !== node);
+    await profiles.save(config);
+    report.progress("deleted", `Node ${wanted} was successfully deleted.`);
+  });
 }
 
 /** Moves the pods of a node elsewhere and makes the cluster forget it. */
@@ -154,36 +163,40 @@ async function leaveCluster(context: Context, config: ClusterConfig, node: NodeC
 async function removeMachine(context: Context, config: ClusterConfig, node: NodeConfig): Promise<void> {
   const engine = context.engine(config.Driver);
   const machine = machineName(config, node);
-  await engine.removeNode(machine);
-  await engine.run(["volume", "rm", "--force", machine], { allowFailure: true });
+  await engine.removeNode(machine, config.Name);
+  if ((await engine.resources("volume", config.Name)).includes(machine)) await engine.run(["volume", "rm", machine]);
   await rm(context.home.machine(machine), { recursive: true, force: true });
 }
 
 /** Starts a node that was stopped. */
 export async function startClusterNode(context: Context, name: string, wanted: string): Promise<void> {
-  const { profiles, report, home } = context;
-  const config = await profiles.require(name);
-  const node = findNode(config, wanted);
-  const machine = machineName(config, node);
-  if ((await context.engine(config.Driver).state(machine)) === "running") {
-    report.info("check", `${wanted} is already running`);
-    return;
-  }
-  report.begin("start", home.eventLog(name));
-  try {
-    await addNode(context, config, node);
-    report.reach("Done", "happy", `Successfully started node ${machine}!`);
-  } catch (error) {
-    if (error instanceof MinikubeError) report.recordFailure(error);
-    throw error;
-  } finally {
-    report.end();
-  }
+  return context.profiles.withLock(name, context.signal, async () => {
+    const { profiles, report, home } = context;
+    const config = await profiles.require(name);
+    const node = findNode(config, wanted);
+    const machine = machineName(config, node);
+    if ((await context.engine(config.Driver).state(machine, config.Name)) === "running") {
+      report.info("check", `${wanted} is already running`);
+      return;
+    }
+    report.begin("start", home.eventLog(name));
+    try {
+      await addNode(context, config, node);
+      report.reach("Done", "happy", `Successfully started node ${machine}!`);
+    } catch (error) {
+      if (error instanceof MinikubeError) report.recordFailure(error);
+      throw error;
+    } finally {
+      report.end();
+    }
+  });
 }
 
 /** Stops one node of a cluster. */
 export async function stopClusterNode(context: Context, name: string, wanted: string): Promise<void> {
-  const config = await context.profiles.require(name);
-  const node = findNode(config, wanted);
-  if (await stopNode(context, config, node)) context.report.progress("stopped", `Successfully stopped node ${machineName(config, node)}`);
+  return context.profiles.withLock(name, context.signal, async () => {
+    const config = await context.profiles.require(name);
+    const node = findNode(config, wanted);
+    if (await stopNode(context, config, node)) context.report.progress("stopped", `Successfully stopped node ${machineName(config, node)}`);
+  });
 }

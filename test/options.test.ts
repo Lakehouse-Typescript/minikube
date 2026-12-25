@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { parseExtraConfig, parseWait, planCluster, suggestMemory, type Plan, type StartOptions } from "../src/cluster/options.js";
+import { assignAddresses } from "../src/cluster/provision.js";
+import { parseNetwork } from "../src/util/net.js";
 import type { ClusterConfig } from "../src/config/types.js";
 import { Engine } from "../src/oci/engine.js";
 import { CallbackReporter, type ProgressEvent } from "../src/output/reporter.js";
@@ -39,6 +41,26 @@ describe("the plan for a cluster", { skip: process.platform === "win32" && "the 
     assert.equal(shape(await plan({ ha: true, nodes: 5 })), "first+ m02+ m03+ m04 m05");
     await assert.rejects(plan({ ha: true, nodes: 2 }), { code: "MK_USAGE", message: /require 3 or more/ });
     for (const nodes of [0, -1, 1.5, Number.NaN]) await assert.rejects(plan({ nodes }), { code: "MK_USAGE" }, String(nodes));
+  });
+
+  it("reserves the gateway, broadcast address and HA endpoint before provisioning", async () => {
+    const subnet = "10.1.2.0/29";
+    for (const options of [
+      { subnet, nodes: 6 }, { subnet, nodes: 5, ha: true }, { subnet: "10.1.2.0/30", nodes: 2 },
+      { staticIp: "10.1.2.254", nodes: 2 }, { staticIp: "10.1.2.252", ha: true },
+      { nodes: Number.MAX_SAFE_INTEGER }, { serviceCidr: "10.244.128.0/20" }, { subnet: "192.168.0.0/15" },
+    ]) await assert.rejects(plan(options), { code: "MK_USAGE" }, JSON.stringify(options));
+    const { config } = await plan({ subnet, nodes: 4, ha: true });
+    assignAddresses(config, parseNetwork(subnet));
+    assert.deepEqual(config.Nodes.map((node) => node.IP), ["10.1.2.2", "10.1.2.3", "10.1.2.4", "10.1.2.5"]);
+    assert.equal(config.KubernetesConfig.APIServerHAVIP, "10.1.2.6");
+    for (const last of [0, 1, 3, 6, 7]) {
+      config.Nodes[0]!.IP = `10.1.2.${last}`;
+      assert.throws(() => assignAddresses(config, parseNetwork(subnet)), { code: "GUEST_NODE_ADD" });
+    }
+    const single = await plan({ staticIp: "10.1.2.254" });
+    assignAddresses(single.config, parseNetwork("10.1.2.0/24"));
+    assert.equal(single.config.Nodes[0]?.IP, "10.1.2.254");
   });
 
   it("takes sizes in many forms", async () => {

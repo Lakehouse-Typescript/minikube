@@ -91,8 +91,16 @@ describe("the container engine", { skip: process.platform === "win32" && "the fa
     for (const name of ["host", "pod", "none"]) await assert.rejects(engineOf(box).ensureNetwork(name), { code: "MK_USAGE" }, name);
   });
 
+  it("reuses only the volumes of the same profile", async () => {
+    await using box = await Sandbox.create({ volumes: { mine: { labels: profileLabels("demo") }, foreign: { labels: profileLabels("other") }, unrelated: {} } });
+    const engine = engineOf(box);
+    await engine.ensureVolume("mine", "demo");
+    for (const name of ["foreign", "unrelated"]) await assert.rejects(engine.ensureVolume(name, "demo"), { code: "MK_USAGE" });
+    assert.deepEqual((await box.docker()).volumes, { mine: { labels: profileLabels("demo") }, foreign: { labels: profileLabels("other") }, unrelated: {} });
+  });
+
   it("is content with a volume that is there", async () => {
-    await using box = await Sandbox.create({ rules: [{ match: "^volume create .* demo$", stderr: "Error: volume with name demo already exists: volume already exists", status: 125 }, { match: "^volume create", stderr: "disk full", status: 1 }] });
+    await using box = await Sandbox.create({ volumes: { demo: { labels: profileLabels("demo") } }, rules: [{ match: "^volume create .* demo$", stderr: "Error: volume with name demo already exists: volume already exists", status: 125 }, { match: "^volume create", stderr: "disk full", status: 1 }] });
     await engineOf(box).ensureVolume("demo", "demo");
     await assert.rejects(engineOf(box).ensureVolume("other", "other"), { code: "GUEST_PROVISION", message: /disk full/ });
   });

@@ -58,6 +58,12 @@ export class Kubeconfig {
     }
   }
 
+  /** Checks every entry a temporary cluster would have to claim. */
+  async hasName(name: string): Promise<boolean> {
+    const document = this.parse(await readIfExists(this.path));
+    return document.get("current-context") === name || (["contexts", "clusters", "users"] as const).some((section) => find(document, section, name));
+  }
+
   /** Adds or replaces a context. */
   async set(settings: ContextSettings): Promise<void> {
     await this.edit((document) => {
@@ -85,19 +91,20 @@ export class Kubeconfig {
   async remove(name: string): Promise<boolean> {
     if ((await readIfExists(this.path)) === undefined) return false;
     return this.edit((document) => {
-      let changed = false;
-      for (const section of ["clusters", "contexts", "users"] as const) {
+      const context = find(document, "contexts", name);
+      const extensions = context?.getIn(["context", "extensions"]);
+      if (!isSeq(extensions) || !extensions.items.some((item) => isMap(item) && item.getIn(["extension", "provider"]) === "minikube.sigs.k8s.io")) return false;
+      const contexts = document.get("contexts");
+      if (!isSeq(contexts)) return false;
+      contexts.items = contexts.items.filter((item) => item !== context);
+      for (const [section, key] of [["clusters", "cluster"], ["users", "user"]] as const) {
+        // Another context may share this cluster or user, even after the original context is removed.
+        if (context?.getIn(["context", key]) !== name || contexts.items.some((item) => isMap(item) && item.getIn(["context", key]) === name)) continue;
         const list = document.get(section);
-        if (!isSeq(list)) continue;
-        const before = list.items.length;
-        list.items = list.items.filter((item) => !(isMap(item) && item.get("name") === name));
-        changed ||= list.items.length !== before;
+        if (isSeq(list)) list.items = list.items.filter((item) => !(isMap(item) && item.get("name") === name));
       }
-      if (document.get("current-context") === name) {
-        document.set("current-context", "");
-        changed = true;
-      }
-      return changed;
+      if (document.get("current-context") === name) document.set("current-context", "");
+      return true;
     });
   }
 

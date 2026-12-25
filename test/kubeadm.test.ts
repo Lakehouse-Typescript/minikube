@@ -5,6 +5,12 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseAllDocuments } from "yaml";
 import { kubeadmConfig, kubeletFlags, splitFeatureGates } from "../src/bootstrap/config.js";
+import { Context } from "../src/cluster/context.js";
+import { makeBootstrapper } from "../src/cluster/start.js";
+import { MinikubeHome } from "../src/config/home.js";
+import { KubeClient } from "../src/kube/client.js";
+import { CallbackReporter } from "../src/output/reporter.js";
+import { silentLogger } from "../src/util/log.js";
 import type { ClusterConfig, ContainerRuntime, ExtraOption, NodeConfig } from "../src/config/types.js";
 import { isMinikubeError } from "../src/errors.js";
 import { clusterFixture, nodeFixture } from "./helpers/cluster.js";
@@ -76,5 +82,30 @@ describe("kubeadm configuration", () => {
     assert.equal(flags["hostname-override"], "mk-m02");
     assert.equal(flags["node-ip"], "192.168.49.3");
     assert.equal(flags["hairpin-mode"], undefined);
+  });
+});
+
+describe("control plane upgrades", () => {
+  it("writes both sets of static pods before starting kubelet and preserves etcd on failure", async () => {
+    const config = clusterFixture({ Driver: "docker", Nodes: [nodeFixture()] });
+    const context = new Context({ home: new MinikubeHome("."), env: {}, report: new CallbackReporter(undefined), logger: silentLogger });
+    const bootstrapper = makeBootstrapper(context, config, { cgroupDriver: "systemd" });
+    const runner = context.runner(config);
+    const client = new KubeClient({ host: "localhost", port: 8443, ca: "" });
+    const scripts: string[] = [];
+    runner.script = (script) => {
+      scripts.push(script);
+      if (script.includes("init phase")) return Promise.reject(new Error("failed to write manifests"));
+      if (script.includes("reset --force")) return Promise.reject(new Error("unexpected reset"));
+      return Promise.resolve({ status: script.includes("diff -q") ? 1 : 0, stdout: script.includes("etcd/member") ? "existing" : "", stderr: "" });
+    };
+    try {
+      await assert.rejects(bootstrapper.startControlPlane(runner, context.runtime(config, runner), client), /failed to write manifests/);
+    } finally {
+      client.close();
+    }
+    const phases = scripts.join("\n");
+    assert.match(phases, /init phase control-plane all[\s\S]*init phase etcd local[\s\S]*init phase kubelet-start/);
+    assert.doesNotMatch(phases, /reset --force/);
   });
 });

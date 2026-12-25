@@ -497,12 +497,17 @@ function selectLogs(config: ClusterConfig, { lines, node }: LogSelection): { lin
 /** A cluster that is deleted at the end of the block that declares it with `await using`. */
 export class TemporaryCluster extends Cluster implements AsyncDisposable {
   /** @internal */
-  constructor(name: string, makeContext: MakeContext, private readonly makeCleanupContext: MakeContext) {
+  constructor(name: string, makeContext: MakeContext, private readonly makeCleanupContext: MakeContext, private readonly temporaryId?: string) {
     super(name, makeContext);
+  }
+
+  /** A later cluster with the same name has its own lifetime. */
+  override delete(options: CallOptions = {}): Promise<boolean> {
+    return deleteCluster(this.makeContext(options), this.name, this.temporaryId);
   }
 
   /** Deletes the cluster. This also works after the signal of the cluster has aborted. */
   async [Symbol.asyncDispose](): Promise<void> {
-    await deleteCluster(this.makeCleanupContext(), this.name);
+    await deleteCluster(this.makeCleanupContext(), this.name, this.temporaryId);
   }
 }

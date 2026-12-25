@@ -63,8 +63,9 @@ function container(action, words) {
   const found = read().containers[name];
   if (!found) return done("", 1, `Error response from daemon: No such container: ${name}`);
   const format = (options["--format"] ?? options["-f"] ?? [""])[0];
-  if (format.includes("State.Status")) return done(found.status);
-  if (format.includes("Config.Labels")) return done(found.labels[/Labels "([^"]+)"/.exec(format)[1]] ?? "");
+  if (format === "{{.State.Status}}\n{{json .Config.Labels}}") return done(found.status + "\n" + JSON.stringify(found.labels));
+  if (format === "{{.State.Status}}") return done(found.status);
+  if (format === "{{json .Config.Labels}}") return done(JSON.stringify(found.labels));
   if (format.includes("IPAddress")) return done(`${found.ip} `);
   if (format.includes(".Ports")) return done(String(found.ports[/"(\d+)\/tcp"/.exec(format)[1]] ?? ""));
   return done("", 1, `fake docker: unknown format ${format}`);
@@ -103,7 +104,7 @@ function main() {
         return done(Object.entries(read()[kind]).filter(([, { labels = {} }]) => (options["--filter"] ?? []).every((filter) => matches(labels, filter))).map(([name]) => name).join("\n"));
       }
       if (sub === "inspect") {
-        const found = args.slice(2).filter((name) => read()[kind][name]).map((name) => ({ Name: name, IPAM: { Config: [{ Subnet: read()[kind][name].subnet }] } }));
+        const found = args.slice(2).filter((name) => read()[kind][name]).map((name) => ({ Name: name, Labels: read()[kind][name].labels, IPAM: { Config: [{ Subnet: read()[kind][name].subnet }] } }));
         return found.length > 0 ? done(JSON.stringify(found)) : done("[]", 1, `Error response from daemon: ${command} ${args[2]} not found`);
       }
       if (sub === "create") {
@@ -111,6 +112,7 @@ function main() {
         const { options } = parse(args.slice(2, -1));
         return change((state) => {
           if (state.busySubnets?.includes(options["--subnet"]?.[0])) return done("", 1, "Error response from daemon: invalid pool request: Pool overlaps with other one on this address space");
+          if (command === "volume" && state.volumes[name]) return done(name);
           state[kind][name] = { labels: labelsOf(options), ...(options["--subnet"] && { subnet: options["--subnet"][0] }) };
           return done(name);
         });

@@ -73,14 +73,10 @@ export class Minikube {
     const context = this.makeContext(options);
     // Cleaning up has to work after an abort as well.
     const cleanup = new Minikube({ ...this.options, signal: undefined }).makeContext;
-    if (await context.profiles.exists(name)) throw new MinikubeError("MK_USAGE", `There is a cluster named ${name} already, and a temporary one must not replace it`);
-    try {
-      await startCluster(context, name, { keepContext: true, ...options });
-    } catch (error) {
-      await deleteCluster(cleanup(), name).catch(() => false);
-      throw error;
-    }
-    return new TemporaryCluster(name, this.makeContext, cleanup);
+    if (options.dryRun || options.downloadOnly) throw new MinikubeError("MK_USAGE", "A temporary cluster needs a full start");
+    const id = randomBytes(16).toString("hex");
+    await startCluster(context, name, { ...options, keepContext: true }, { id, cleanup: cleanup() });
+    return new TemporaryCluster(name, this.makeContext, cleanup, id);
   }
 
   /** Finds a cluster by its name. Rejects with the code `MK_USAGE_NO_PROFILE` when there is none. */

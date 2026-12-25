@@ -15,6 +15,11 @@ Called through a link with the name `kubectl`, the program behaves like kubectl:
 ln -s "$(command -v minikube)" ~/.local/bin/kubectl
 ```
 
+## Restarting a cluster
+
+By default, a failed control plane restart keeps the existing etcd data. Use `minikube logs -p NAME` to investigate
+and `minikube start -p NAME` to retry. Use `--delete-on-failure` only for a cluster you are happy to recreate from scratch.
+
 ## Where values come from
 
 For every option: the command line, then the environment variable `MINIKUBE_<OPTION>` (as in `MINIKUBE_DRIVER=podman`), then
@@ -79,8 +84,9 @@ Clusters:
 - `node add` on a cluster with one node and the container runtime docker changes the pod network to one that spans nodes. The pods start
   again with new addresses. The original keeps the network for a single node until the next start.
 - An archive with images is checked against a pinned checksum before it is used.
-- `delete` leaves containers alone that minikube did not make, and keeps the profile when something could not be removed, so that you
-  can try again.
+- `delete` checks the owner and profile labels on containers, volumes and networks. The profile stays available for retries
+  until cleanup succeeds. Kubeconfig entries shared by other contexts stay in place.
+- `delete -p demo --purge` clears the minikube home when `demo` is the only profile. Use `delete --all --purge` to clear every profile.
 - Upgrades keep the images that you built or loaded.
 - `stop` works on a paused cluster.
 - A cluster that was interrupted while it was changed is set right at the next start.

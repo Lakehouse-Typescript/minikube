@@ -5,21 +5,21 @@ import { Bootstrapper, hostAlias } from "../bootstrap/bootstrapper.js";
 import { kubeVipImage, splitFeatureGates } from "../bootstrap/config.js";
 import { defaultCniScript, missingNetworkImage } from "../cni/index.js";
 import { DEFAULT_PROFILE, goArch } from "../config/home.js";
-import { assertProfileName } from "../config/profiles.js";
 import { hasKubernetes, isHighlyAvailable, machineName, type ClusterConfig, type NodeConfig } from "../config/types.js";
 import { MinikubeError, isMinikubeError, messageOf } from "../errors.js";
 import { loadCachedImages, seedImage } from "../image/cache.js";
 import { waitForComponents } from "../kube/health.js";
 import type { NodeRunner } from "../node/runner.js";
 import type { Runtime } from "../runtime/index.js";
+import { completeAll } from "../util/async.js";
 import { run, which } from "../util/exec.js";
-import { readIfExists, withFileLock } from "../util/fs.js";
+import { readIfExists, statIfExists, writeFileAtomic } from "../util/fs.js";
 import { parseVersion } from "../util/semver.js";
 import { fromNanoseconds } from "../util/units.js";
 import { MINIKUBE_VERSION, VERSION } from "../version.js";
 import { profileFlag, requirePrimary, type Context } from "./context.js";
 import { chooseEngine } from "./driver.js";
-import { deleteCluster } from "./delete.js";
+import { deleteLocked } from "./delete.js";
 import { planCluster, type StartOptions } from "./options.js";
 import { PAUSED_FILE } from "./pause.js";
 import { assignAddresses, dockerCertificates, fetchMaterial, maskPassword, provisionNode, roleOf, type NodeMaterial } from "./provision.js";
@@ -34,24 +34,39 @@ interface StartFacts {
 }
 
 /** Starts a cluster: makes a new one, or brings back the one that is there. Gives back its configuration. */
-export async function startCluster(context: Context, name: string, options: StartOptions = {}): Promise<ClusterConfig> {
-  assertProfileName(name);
-  const lock = context.home.join("locks", `start-${name}`);
-  return withFileLock(lock, async () => {
-    // The log belongs to a cluster, and these two make none.
-    context.report.begin("start", options.dryRun || options.downloadOnly ? undefined : context.home.eventLog(name));
+export async function startCluster(context: Context, name: string, options: StartOptions = {}, temporary?: { id: string; cleanup: Context }): Promise<ClusterConfig> {
+  const { profiles, report, home } = context;
+  return profiles.withLock(name, context.signal, async () => {
+    const known = await profiles.exists(name);
+    if (temporary && (known || await context.kubeconfig.hasName(name))) {
+      throw new MinikubeError("MK_USAGE", `The name ${name} is already in use. Choose another name for the temporary cluster`);
+    }
+    // Opening the log creates the profile folder. For a new cluster wait until provisioning starts.
+    report.begin("start", known && !options.dryRun && !options.downloadOnly ? home.eventLog(name) : undefined);
     try {
-      return await start(context, name, options);
+      const config = await start(context, name, options, temporary !== undefined);
+      if (temporary) await writeFileAtomic(home.temporaryId(name), temporary.id);
+      return config;
     } catch (error) {
-      if (error instanceof MinikubeError) context.report.recordFailure(error);
+      if (error instanceof MinikubeError) report.recordFailure(error);
+      report.end();
+      if (temporary && await profiles.exists(name)) {
+        try {
+          await deleteLocked(temporary.cleanup, name);
+        } catch (problem) {
+          throw new MinikubeError("GUEST_DELETION", `Failed to start ${name}: ${messageOf(error)}. Cleanup failed: ${messageOf(problem)}`, {
+            cause: error, advice: `Retry cleanup with minikube delete -p ${name}`,
+          });
+        }
+      }
       throw error;
     } finally {
-      context.report.end();
+      report.end();
     }
-  }, { timeout: 30 * 60_000, signal: context.signal });
+  });
 }
 
-async function start(context: Context, name: string, options: StartOptions): Promise<ClusterConfig> {
+async function start(context: Context, name: string, options: StartOptions, temporary: boolean): Promise<ClusterConfig> {
   const { report, env, profiles, home } = context;
   const force = options.force ?? false;
   report.reach("Initial Minikube Setup", "happy", `${name === DEFAULT_PROFILE ? "" : `[${name}] `}minikube ${MINIKUBE_VERSION} (minikube ${VERSION}) on ${await platformTitle()}`);
@@ -62,6 +77,11 @@ async function start(context: Context, name: string, options: StartOptions): Pro
 
   const engine = await chooseEngine(context, name, options.driver, existing, force);
   const { config, exists } = await planCluster({ name, options, existing, engine, report, env });
+  if (!existing && config.Nodes.length > 1) {
+    const workers = config.Nodes.slice(1).map((node) => machineName(config, node));
+    const taken = (await profiles.list()).find((profile) => workers.includes(profile.name));
+    if (taken) throw new MinikubeError("MK_USAGE", `Node name ${taken.name} is already a profile`);
+  }
   const info = await engine.info();
   if (info.rootless) report.info("notice", `Using rootless ${engine.driver === "docker" ? "Docker" : "Podman"} driver`);
   else report.info("notice", `Using ${engine.driver === "docker" ? "Docker" : "Podman"} driver with root privileges`);
@@ -74,7 +94,17 @@ async function start(context: Context, name: string, options: StartOptions): Pro
 
   const primary = requirePrimary(config);
   report.reach("Starting Node", "thumbsUp", hasKubernetes(config) ? nodeTitle(config, primary) : `Starting minikube without Kubernetes in cluster ${name}`);
-  const states = await Promise.all(config.Nodes.map((node) => engine.state(machineName(config, node))));
+  const states = await completeAll(config.Nodes.map((node) => engine.state(machineName(config, node))));
+  if (temporary) {
+    const machines = config.Nodes.map((node) => machineName(config, node));
+    const [containers, volumes, networks, files] = await completeAll([
+      engine.resources("container", name), engine.resources("volume", name), engine.resources("network", name),
+      completeAll(machines.map((machine) => statIfExists(home.machine(machine)))),
+    ] as const);
+    if (states.some((state) => state !== "missing") || containers.length || volumes.length || networks.length || files.some(Boolean)) {
+      throw new MinikubeError("MK_USAGE", `Resources already exist for ${name}. Choose another name for the temporary cluster`);
+    }
+  }
   const material = await fetchMaterial(context, config, {
     // New nodes start with an archive of images. Those that are there get what they lack later, for which a download comes in handy too.
     preload: usesOverlay && options.preload !== false && (states.includes("missing") || options.downloadOnly === true), preloadSource: options.preloadSource, downloadOnly: options.downloadOnly ?? false,
@@ -84,12 +114,13 @@ async function start(context: Context, name: string, options: StartOptions): Pro
     return config;
   }
 
+  if (!existing) report.begin("start", home.eventLog(name));
   try {
     await bringUp(context, config, material, options, exists, existing);
   } catch (error) {
     if (!options.deleteOnFailure || isMinikubeError(error, "MK_INTERRUPTED")) throw error;
     report.warning(`Cluster ${name} failed to start, deleting and trying again: ${messageOf(error)}`);
-    await deleteCluster(context, name).catch((problem: unknown) => report.warning(`Failed to delete cluster ${name}, proceeding with retry anyway: ${messageOf(problem)}`));
+    await deleteLocked(context, name);
     report.begin("start", home.eventLog(name));
     await bringUp(context, config, material, options, false, undefined);
   }
@@ -100,18 +131,17 @@ async function start(context: Context, name: string, options: StartOptions): Pro
 async function bringUp(context: Context, config: ClusterConfig, material: NodeMaterial, options: StartOptions, exists: boolean, before: ClusterConfig | undefined): Promise<void> {
   const { report, profiles } = context;
   const engine = context.engine(config.Driver);
-  const network = await engine.ensureNetwork(config.Network || config.Name, { ...(config.Subnet && { subnet: config.Subnet }), ...(config.StaticIP && { staticIp: config.StaticIP }) });
+  const network = await engine.ensureNetwork(config.Network || config.Name, { profile: config.Name, ...(config.Subnet && { subnet: config.Subnet }), ...(config.StaticIP && { staticIp: config.StaticIP }) });
   assignAddresses(config, network);
   // From here on there is something to delete, so the profile has to be there.
   await profiles.save(config);
 
   const primary = requirePrimary(config);
   const others = config.Nodes.filter((node) => node !== primary);
-  const waitTimeout = fromNanoseconds(config.StartHostTimeout);
   report.reach("Pulling Base Image", "pulling", `Making the ${config.Nodes.length === 1 ? "node" : `${config.Nodes.length} nodes`} of cluster "${config.Name}" ...`);
   const wasThere = new Map<NodeConfig, boolean>();
-  const provisioned = Promise.allSettled(others.map(async (node) => wasThere.set(node, await provisionNode(context, config, node, material))));
-  wasThere.set(primary, await provisionNode(context, config, primary, material));
+  const waitTimeout = fromNanoseconds(config.StartHostTimeout);
+  await completeAll(config.Nodes.map(async (node) => wasThere.set(node, await provisionNode(context, config, node, material))));
   showProxies(context);
   await checkDisk(context, config, primary, options.force ?? false);
 
@@ -123,8 +153,7 @@ async function bringUp(context: Context, config: ClusterConfig, material: NodeMa
   if (!hasKubernetes(config)) {
     if (exists && before && hasKubernetes(before)) await stopKubernetes(runner, runtime);
     report.progress(runtime.style, `Preparing ${runtime.title} ${await runtime.version()} ...`);
-    await failFirst(provisioned);
-    await Promise.all(others.map((node) => enableRuntime(context, config, node, facts)));
+    await completeAll(others.map((node) => enableRuntime(context, config, node, facts)));
     await profiles.save(config);
     return;
   }
@@ -134,10 +163,11 @@ async function bringUp(context: Context, config: ClusterConfig, material: NodeMa
   for (const option of config.KubernetesConfig.ExtraOptions ?? []) report.info("option", `${option.Component}.${option.Key}=${option.Value}`);
 
   const bootstrapper = makeBootstrapper(context, config, facts, options.preload !== false);
-  const [client] = await Promise.all([
-    context.certificates.sharedAuthorities().then(() => context.certificates.clientCertificate(config)).then(() => context.client(config, primary)),
+  await completeAll([
+    context.certificates.sharedAuthorities().then(() => context.certificates.clientCertificate(config)),
     bootstrapper.prepareNode(primary, runner, runtime),
   ]);
+  const client = await context.client(config, primary);
   try {
     const outcome = await bootstrapper.startControlPlane(runner, runtime, client);
     await updateKubeconfig(context, config);
@@ -145,19 +175,13 @@ async function bringUp(context: Context, config: ClusterConfig, material: NodeMa
     let enabled: string[] = [];
     const dns = outcome === "created" ? bootstrapper.configureDns(runner, facts.hostIp).catch((error: unknown) => report.warning(`Failed to inject host.minikube.internal into CoreDNS, this will limit the pods access to the host IP: ${messageOf(error)}`)) : undefined;
     const images = config.KubernetesConfig.ShouldLoadCachedImages ? loadCachedImages(context, config, primary).catch((error: unknown) => report.warning(`Unable to push cached images: ${messageOf(error)}`)) : undefined;
-    const work = Promise.all([
-      dns, images,
+    const nodes = joinNodes(context, config, bootstrapper, others, wasThere, facts, { runner, runtime });
+    report.reach("Verifying Kubernetes", "healthCheck", "Verifying Kubernetes components...");
+    const verify = () => waitForComponents(config, primary, runner, client, { timeout: waitTimeout, signal: context.signal });
+    await completeAll([
+      dns, images, nodes, isHighlyAvailable(config) ? nodes.then(verify) : verify(),
       installAddons ? new AddonManager(context, config).enableForStart(options.addons ?? []).then((names) => { enabled = names; }) : undefined,
     ]);
-    work.catch(() => undefined);
-    const nodes = joinNodes(context, config, bootstrapper, others, provisioned, wasThere, facts, { runner, runtime });
-    nodes.catch(() => undefined);
-    // The addons and the checks run side by side; what fails first is what counts.
-    report.reach("Verifying Kubernetes", "healthCheck", "Verifying Kubernetes components...");
-    if (!isHighlyAvailable(config)) await waitForComponents(config, primary, runner, client, { timeout: waitTimeout, signal: context.signal });
-    await nodes;
-    if (isHighlyAvailable(config)) await waitForComponents(config, primary, runner, client, { timeout: waitTimeout, signal: context.signal });
-    await work;
     if (installAddons) report.reach("Enabling Addons", "addonEnable", `Enabled addons: ${enabled.join(", ")}`);
     await runner.script(`rm -f ${PAUSED_FILE}`, { allowFailure: true });
   } finally {
@@ -183,20 +207,14 @@ export function nodeTitle(config: ClusterConfig, node: NodeConfig): string {
   return `Starting "${machineName(config, node)}" ${roleOf(config, node)} node in "${config.Name}" cluster`;
 }
 
-/** Throws the first failure of a set of settled promises. */
-async function failFirst(work: Promise<PromiseSettledResult<unknown>[]>): Promise<void> {
-  for (const result of await work) if (result.status === "rejected") throw result.reason;
-}
-
 /** Makes nodes ready, then lets those that are new join: control planes one after the other, workers side by side. */
 async function joinNodes(
-  context: Context, config: ClusterConfig, bootstrapper: Bootstrapper, nodes: readonly NodeConfig[], provisioned: Promise<PromiseSettledResult<unknown>[]>,
+  context: Context, config: ClusterConfig, bootstrapper: Bootstrapper, nodes: readonly NodeConfig[],
   wasThere: ReadonlyMap<NodeConfig, boolean>, facts: StartFacts, primary: { runner: NodeRunner; runtime: Runtime },
 ): Promise<void> {
   if (nodes.length === 0) return;
-  await failFirst(provisioned);
   for (const node of nodes) context.report.progress("thumbsUp", nodeTitle(config, node));
-  const ready = await Promise.all(nodes.map(async (node) => {
+  const ready = await completeAll(nodes.map(async (node) => {
     const runtime = await enableRuntime(context, config, node, facts);
     const runner = context.runner(config, node);
     await bootstrapper.prepareNode(node, runner, runtime, primary.runner);
@@ -207,11 +225,11 @@ async function joinNodes(
   if (fresh.length > 0) {
     const command = await bootstrapper.joinCommand(primary.runner, primary.runtime);
     for (const { node, runner, runtime } of fresh.filter((entry) => entry.node.ControlPlane)) await bootstrapper.join(node, runner, runtime, primary.runner, command);
-    await Promise.all(fresh.filter((entry) => !entry.node.ControlPlane).map(({ node, runner, runtime }) => bootstrapper.join(node, runner, runtime, primary.runner, command)));
+    await completeAll(fresh.filter((entry) => !entry.node.ControlPlane).map(({ node, runner, runtime }) => bootstrapper.join(node, runner, runtime, primary.runner, command)));
   }
   for (const { node, runner } of ready.filter((entry) => entry.joined)) await bootstrapper.upgrade(node, runner);
   const timeout = fromNanoseconds(config.StartHostTimeout);
-  await Promise.all(ready.map(async ({ node, runner }) => {
+  await completeAll(ready.map(async ({ node, runner }) => {
     const client = await context.client(config, node.ControlPlane ? node : requirePrimary(config));
     try {
       await waitForComponents(config, node, runner, client, { timeout, signal: context.signal });
@@ -227,7 +245,7 @@ export async function addNode(context: Context, config: ClusterConfig, node: Nod
   const engine = context.engine(config.Driver);
   report.reach("Starting Node", "thumbsUp", nodeTitle(config, node));
   const material = await fetchMaterial(context, config, { preload: true, downloadOnly: false });
-  const network = await engine.ensureNetwork(config.Network || config.Name);
+  const network = await engine.ensureNetwork(config.Network || config.Name, { profile: config.Name, subnet: config.Subnet, staticIp: config.StaticIP });
   assignAddresses(config, network);
   await profiles.saveNode(config, node);
   const existed = await provisionNode(context, config, node, material);
@@ -240,7 +258,7 @@ export async function addNode(context: Context, config: ClusterConfig, node: Nod
   const runner = context.runner(config, primary);
   const facts = await gatherFacts(context, config, runner, {});
   const bootstrapper = makeBootstrapper(context, config, facts);
-  await joinNodes(context, config, bootstrapper, [node], Promise.resolve([]), new Map([[node, existed]]), facts, { runner, runtime: context.runtime(config, runner) });
+  await joinNodes(context, config, bootstrapper, [node], new Map([[node, existed]]), facts, { runner, runtime: context.runtime(config, runner) });
   await profiles.save(config);
 }
 

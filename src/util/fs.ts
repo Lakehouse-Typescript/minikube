@@ -3,7 +3,7 @@ import { constants, type Stats } from "node:fs";
 import { chmod, link, mkdir, open, readFile, rename, rm, stat, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import { MinikubeError } from "../errors.js";
-import { sleep } from "./async.js";
+import { sleep, throwIfAborted } from "./async.js";
 
 /** The `code` of a Node.js system error, such as `ENOENT`. */
 export function errnoOf(error: unknown): string | undefined {
@@ -58,14 +58,21 @@ export async function writeFileAtomic(path: string, content: string | Uint8Array
  */
 export async function withFileLock<T>(path: string, action: () => Promise<T>, options: { timeout?: number; staleAfter?: number; signal?: AbortSignal | undefined } = {}): Promise<T> {
   const { timeout = 60_000, staleAfter = 30_000, signal } = options;
+  throwIfAborted(signal);
   const lock = `${path}.lock`;
   await mkdir(dirname(path), { recursive: true });
   const deadline = Date.now() + timeout;
   for (;;) {
     try {
       const file = await open(lock, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
-      await file.writeFile(String(process.pid));
-      await file.close();
+      try {
+        await file.writeFile(String(process.pid));
+      } catch (error) {
+        await ifExists(unlink(lock));
+        throw error;
+      } finally {
+        await file.close();
+      }
       break;
     } catch (error) {
       if (errnoOf(error) !== "EEXIST") throw error;
@@ -83,6 +90,7 @@ export async function withFileLock<T>(path: string, action: () => Promise<T>, op
     await sleep(50 + Math.random() * 50, signal);
   }
   try {
+    throwIfAborted(signal);
     return await action();
   } finally {
     await ifExists(unlink(lock));

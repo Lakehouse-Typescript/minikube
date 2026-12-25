@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { chmod, mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -7,6 +8,7 @@ import { MinikubeError, isMinikubeError, messageOf } from "../errors.js";
 import type { Engine } from "../oci/engine.js";
 import type { Reporter } from "../output/reporter.js";
 import { readJsonAsset } from "../util/assets.js";
+import { throwIfAborted } from "../util/async.js";
 import { statIfExists, withFileLock } from "../util/fs.js";
 import type { Logger } from "../util/log.js";
 import { KIC_BASE_IMAGE, KIC_FALLBACK_IMAGES, PRELOAD_VERSION } from "../version.js";
@@ -77,13 +79,30 @@ export class Downloader {
     const { http, logger, report } = this.options;
     const name = this.preloadName(version, runtime, arch);
     const path = this.preloadPath(version, runtime, arch);
+    const pinned = (await readJsonAsset<Record<string, string>>("preload-checksums.json"))[name];
     const usable = async (): Promise<boolean> => {
+      throwIfAborted(http.signal);
       const status = await statIfExists(path);
       if (status?.isDirectory()) {
         // `docker run -v` makes a folder when the file is missing. That is never a valid cache entry.
         throw new MinikubeError("INET_CACHE_BINARIES", `${path} is a folder, but it should be a file`, { advice: `Remove it and try again: rmdir ${path}` });
       }
-      return status !== undefined && status.size > 0;
+      if (!status) return false;
+      if (!status.isFile()) throw new MinikubeError("INET_CACHE_BINARIES", `${path} must be a regular file`);
+      if (!pinned) return status.size > 0;
+      // Other minikube installations can share this cache. Validate a hit offline before extracting it.
+      const hash = createHash("sha256");
+      for await (const chunk of createReadStream(path, { highWaterMark: 1024 * 1024 })) {
+        throwIfAborted(http.signal);
+        hash.update(chunk as Buffer);
+      }
+      const actual = hash.digest("hex");
+      if (actual !== pinned) {
+        throw new MinikubeError("INET_CHECKSUM", `Cached archive ${path} has checksum ${actual}, expected ${pinned}`, {
+          advice: `Move ${path} out of the cache and start again to download a fresh copy`,
+        });
+      }
+      return true;
     };
     if (await usable()) return path;
     const candidates = [
@@ -112,7 +131,7 @@ export class Downloader {
     return withFileLock(path, async () => {
       if (await usable()) return path;
       report.progress("fileDownload", `Downloading Kubernetes ${version} preload ...`);
-      const sha256 = await this.preloadChecksum(name);
+      const sha256 = pinned ?? await this.preloadChecksum(name);
       if (!sha256) report.warning(`No checksum is known for ${name}. Its download is only protected by HTTPS.`);
       await download(from, path, http, { sha256, onProgress: this.onProgress(name) });
       return path;
@@ -120,8 +139,6 @@ export class Downloader {
   }
 
   private async preloadChecksum(name: string): Promise<string | undefined> {
-    const pinned = await readJsonAsset<Record<string, string>>("preload-checksums.json");
-    if (Object.hasOwn(pinned, name)) return pinned[name];
     try {
       const release = JSON.parse(await fetchText(`https://api.github.com/repos/kubernetes-sigs/minikube-preloads/releases/tags/${PRELOAD_VERSION}`, this.options.http, { accept: "application/vnd.github+json" })) as
         { assets?: { name: string; digest?: string | null }[] };

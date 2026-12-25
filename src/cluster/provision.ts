@@ -3,7 +3,7 @@ import { nodeNumber, isHighlyAvailable, machineName, primaryNode, type ClusterCo
 import { engineArch } from "../download/artifacts.js";
 import { CommandError, MinikubeError, isMinikubeError, messageOf } from "../errors.js";
 import type { NodeRunner } from "../node/runner.js";
-import { nodeAddress, type Engine } from "../oci/engine.js";
+import type { Engine } from "../oci/engine.js";
 import { createRsaKey, sshPublicKey } from "../pki/x509.js";
 import { sleep } from "../util/async.js";
 import { readIfExists, writeFileAtomic } from "../util/fs.js";
@@ -30,13 +30,23 @@ export function roleOf(config: ClusterConfig, node: NodeConfig): string {
 
 /** Gives all nodes of a cluster their addresses. Nodes that have one keep it. */
 export function assignAddresses(config: ClusterConfig, network: Network4): void {
-  for (const node of config.Nodes) {
-    if (node.IP && contains(network, node.IP)) continue;
-    const base = config.StaticIP ? ipToNumber(config.StaticIP) - ipToNumber(network.address) - 2 : 0;
-    node.IP = node.Name === "" && config.StaticIP ? config.StaticIP : base === 0 ? nodeAddress(network, nodeNumber(node)) : addressAt(network, 1 + nodeNumber(node) + base);
-    if (!contains(network, node.IP) || node.IP === addressAt(network, 1) || node.IP === network.address) throw new MinikubeError("GUEST_NODE_ADD", `network ${network.cidr} has no address for node ${machineName(config, node)}`);
+  const size = 2 ** (32 - network.prefix);
+  const reserved = new Set([network.address, network.gateway, addressAt(network, size - 1)]);
+  if (isHighlyAvailable(config)) {
+    const vip = addressAt(network, size - 2);
+    if (reserved.has(vip)) throw new MinikubeError("GUEST_NODE_ADD", `network ${network.cidr} has no address for the API server`);
+    config.KubernetesConfig.APIServerHAVIP = vip;
+    reserved.add(vip);
   }
-  if (isHighlyAvailable(config)) config.KubernetesConfig.APIServerHAVIP = addressAt(network, 2 ** (32 - network.prefix) - 2);
+  const first = config.StaticIP ? ipToNumber(config.StaticIP) - ipToNumber(network.address) : 2;
+  for (const node of config.Nodes) {
+    const ip = node.IP && contains(network, node.IP) ? node.IP : addressAt(network, first + nodeNumber(node) - 1);
+    if (!contains(network, ip) || reserved.has(ip)) {
+      throw new MinikubeError("GUEST_NODE_ADD", `network ${network.cidr} has no address for node ${machineName(config, node)} at ${ip}`);
+    }
+    reserved.add(ip);
+    node.IP = ip;
+  }
 }
 
 /** Makes the container of a node, or starts the one that is there. Gives true when it was there. */
@@ -66,8 +76,8 @@ async function startContainer(context: Context, config: ClusterConfig, node: Nod
   const name = machineName(config, node);
   const runner = context.runner(config, node);
   const state = await engine.state(name);
-  if (state !== "missing" && !(await engine.isOurs(name))) {
-    throw new MinikubeError("GUEST_PROVISION", `There is a container named ${name} that minikube did not make`, { advice: `Remove it (${engine.driver} rm -f ${name}), or choose another name: minikube start -p <name>` });
+  if (state !== "missing" && !(await engine.isOurs(name, config.Name))) {
+    throw new MinikubeError("GUEST_PROVISION", `There is a container named ${name} that does not belong to profile ${config.Name}`, { advice: `Choose another name: minikube start -p <name>` });
   }
   const known = (await readIfExists(`${context.home.machine(name)}/config.json`)) !== undefined;
   if (state === "running") {

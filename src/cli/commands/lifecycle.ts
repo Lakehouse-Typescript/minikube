@@ -43,8 +43,8 @@ async function remove(run: Invocation): Promise<void> {
   const all = flags.bool("all");
   const purge = flags.bool("purge");
   const profiles = await context.profiles.list();
-  if (purge && !all && profiles.length > 1) {
-    throw usage(`Unable to delete the minikube home folder while there is more than one profile: ${profiles.map(({ name }) => name).join(", ")}`, "Run 'minikube delete --all --purge' to remove everything");
+  if (purge && !all && profiles.some(({ name }) => name !== profile)) {
+    throw usage(`Unable to delete the minikube home folder while other profiles exist: ${profiles.map(({ name }) => name).join(", ")}`, "Run 'minikube delete --all --purge' to remove everything");
   }
   if (all) {
     await deleteAllClusters(context, true);
@@ -53,6 +53,8 @@ async function remove(run: Invocation): Promise<void> {
     await deleteCluster(context, profile);
   }
   if (!purge) return;
+  const remaining = await context.profiles.list();
+  if (remaining.length > 0) throw usage(`Profiles still exist: ${remaining.map(({ name }) => name).join(", ")}`);
   try {
     await rm(context.home.path, { recursive: true, force: true });
   } catch (error) {

@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { connect, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { MinikubeHome } from "../src/config/home.js";
+import { Downloader } from "../src/download/artifacts.js";
+import { CallbackReporter } from "../src/output/reporter.js";
+import { silentLogger } from "../src/util/log.js";
 import { download, exists, fetchText, matchesNoProxy, proxyFor } from "../src/download/http.js";
 import { isMinikubeError } from "../src/errors.js";
 import { createCertificate } from "../src/pki/x509.js";
@@ -50,6 +54,8 @@ describe("downloads", () => {
   let env: NodeJS.ProcessEnv;
   let base: string;
   let failures = 0;
+  let missingRequests = 0;
+  let resetNext = false;
   const tunnels: string[] = [];
 
   const answer = (request: IncomingMessage, response: ServerResponse): void => {
@@ -61,7 +67,10 @@ describe("downloads", () => {
     else if (request.url === "/short") {
       response.writeHead(200, { "content-length": body.length });
       response.write(body.subarray(0, 100), () => response.destroy());
-    } else response.writeHead(404).end();
+    } else {
+      missingRequests++;
+      response.writeHead(404).end();
+    }
   };
 
   before(async () => {
@@ -79,6 +88,11 @@ describe("downloads", () => {
         socket.end("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n");
         return;
       }
+      if (resetNext) {
+        resetNext = false;
+        socket.resetAndDestroy();
+        return;
+      }
       const upstream = connect(port, "127.0.0.1", () => {
         socket.write("HTTP/1.1 200 OK\r\n\r\n");
         socket.pipe(upstream).pipe(socket, { end: false });
@@ -86,8 +100,11 @@ describe("downloads", () => {
       open.add(socket);
       upstream.on("error", () => undefined);
       socket.on("error", () => undefined);
-      // A proxy that ends connections the hard way. Windows then drops what the other side has not read yet, so it gets time to.
-      upstream.once("close", () => process.platform === "win32" ? setTimeout(() => socket.resetAndDestroy(), 200).unref() : socket.resetAndDestroy());
+      // An upstream close can precede delivery to the client. The test resets the tunnel after reading the response.
+      socket.once("close", () => {
+        open.delete(socket);
+        upstream.destroy();
+      });
     });
     env = { HTTPS_PROXY: `http://user:pa%20ss@127.0.0.1:${await listen(proxy)}`, SSL_CERT_FILE: join(folder, "ca.pem") };
   });
@@ -99,6 +116,18 @@ describe("downloads", () => {
     }
     for (const socket of open) socket.destroy();
     await rm(folder, { recursive: true });
+  });
+
+  it("checks pinned archives offline before reusing them", async () => {
+    const downloader = new Downloader({ home: new MinikubeHome(folder), http: { env: {} }, report: new CallbackReporter(undefined), logger: silentLogger });
+    const args = ["v1.37.0", "containerd", "amd64"] as const;
+    const path = downloader.preloadPath(...args);
+    await mkdir(dirname(path), { recursive: true });
+    for (const content of ["", "partial archive"]) {
+      await writeFile(path, content);
+      await assert.rejects(downloader.preload(...args), { code: "INET_CHECKSUM", message: /Cached archive/, advice: /fresh copy/ });
+      assert.equal(await readFile(path, "utf8"), content);
+    }
   });
 
   it("stores a file with the right checksum and mode", async () => {
@@ -117,7 +146,9 @@ describe("downloads", () => {
   });
 
   it("goes through a proxy, also one that resets connections", async () => {
-    assert.equal((await fetchText("https://files.test/file", { env })).length, body.length);
+    resetNext = true;
+    assert.deepEqual(Buffer.from(await fetchText("https://files.test/file", { env })), body);
+    assert.ok(tunnels.length >= 2, "the first tunnel reset, so the client had to reconnect");
     assert.equal(await exists("https://files.test/file", { env }), true);
     assert.equal(await exists("https://files.test/none", { env }), false);
     // A reset that comes late must not end the process.
@@ -144,9 +175,9 @@ describe("downloads", () => {
   });
 
   it("gives up on a missing file at once", async () => {
-    const started = Date.now();
+    const before = missingRequests;
     await assert.rejects(fetchText(`${base}/none`, { env: {} }), (error) => isMinikubeError(error, "INET_DOWNLOAD") && error.message.includes("status 404"));
-    assert.ok(Date.now() - started < 1000);
+    assert.equal(missingRequests - before, 1);
   });
 
   it("stops when it is told to", async () => {
