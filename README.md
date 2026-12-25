@@ -1,5 +1,7 @@
 # minikube
 
+Node.js 22.13.0+ · [npm][lh-pkg] · [Ecosystem][lh-hub]
+
 [minikube](https://minikube.sigs.k8s.io) written in TypeScript. It runs local Kubernetes clusters in containers on Docker or
 Podman, from the command line or from your own Node.js code.
 
@@ -132,3 +134,6 @@ the settings that [test/live/common.ts](test/live/common.ts) describes.
 Apache License 2.0. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
 
 This project is not part of the Kubernetes project. Kubernetes is a trademark of The Linux Foundation.
+
+[lh-pkg]: https://www.npmjs.com/package/minikube
+[lh-hub]: https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs

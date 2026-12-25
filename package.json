@@ -1,7 +1,7 @@
 {
   "name": "minikube",
   "version": "0.1.0",
-  "description": "minikube in TypeScript: run real local Kubernetes clusters on Docker or Podman from Node.js, with a minikube-compatible CLI and a typed API",
+  "description": "Run local Kubernetes clusters on Docker or Podman with a TypeScript API and minikube CLI.",
   "keywords": [
     "minikube",
     "kubernetes",
