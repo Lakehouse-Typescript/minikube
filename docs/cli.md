@@ -89,7 +89,8 @@ Clusters:
 - `delete -p demo --purge` clears the minikube home when `demo` is the only profile. Use `delete --all --purge` to clear every profile.
 - Upgrades keep the images that you built or loaded.
 - `stop` works on a paused cluster.
-- A cluster that was interrupted while it was changed is set right at the next start.
+- A cluster that was interrupted while it was changed is set right at the next start. If its first start was cut short, it is made anew.
+- `--force-systemd` also works with Kubernetes 1.35 and newer on a kernel with cgroup v1.
 - An upgrade stops the kubelet before the containers. In the original it may start the old API server again, which then keeps the port
   from the new one for minutes.
 - With Podman, a proxy that only this computer reaches does not get into the nodes.

@@ -16,11 +16,13 @@ import { shellQuote } from "../util/exec.js";
 import { atLeast, compareVersions } from "../util/semver.js";
 import { listFiles } from "../util/walk.js";
 import { MINIKUBE_VERSION, VERSION } from "../version.js";
-import { binaryFolder, kubeVipManifest, kubeadmConfig, kubeadmFlags, kubeletUnits } from "./config.js";
+import { binaryFolder, kubeVipManifest, kubeadmConfig, kubeadmFlags, kubeletUnits, type CgroupFacts } from "./config.js";
 import { ensureImages } from "./images.js";
 
 const KUBEADM_YAML = "/var/tmp/minikube/kubeadm.yaml";
 const KUBECONFIG = "/var/lib/minikube/kubeconfig";
+/** Exists while a control plane is made for the first time. */
+const UNFINISHED = "/var/lib/minikube/.unfinished";
 const INIT_TIMEOUT = 10 * 60_000;
 
 const PREFLIGHT_IGNORED = [
@@ -31,13 +33,12 @@ const PREFLIGHT_IGNORED = [
 ];
 
 /** What a {@link Bootstrapper} needs. */
-export interface BootstrapperOptions {
+export interface BootstrapperOptions extends CgroupFacts {
   home: MinikubeHome;
   config: ClusterConfig;
   report: Reporter;
   certificates: CertificateStore;
   downloader: Downloader;
-  cgroupDriver: "systemd" | "cgroupfs";
   /** Name or address of the computer with the container engine. */
   daemonHost: string;
   /** Whether archives with images may be downloaded. */
@@ -65,7 +66,7 @@ export class Bootstrapper {
   /** Puts everything on a node that the kubelet and kubeadm need. */
   async prepareNode(node: NodeConfig, runner: NodeRunner, runtime: Runtime, primary?: NodeRunner): Promise<void> {
     const { config, certificates, daemonHost, home } = this.options;
-    const facts = { socket: runtime.socket.replace(/^unix:\/\//, ""), cgroupDriver: this.options.cgroupDriver };
+    const facts = { socket: runtime.socket.replace(/^unix:\/\//, ""), cgroupDriver: this.options.cgroupDriver, cgroupVersion: this.options.cgroupVersion };
     const isPrimary = node.ControlPlane && primaryNode(config)?.Name === node.Name;
     const { downloader, report, preload } = this.options;
     await completeAll([this.installBinaries(runner), ensureImages({ config, node, runner, runtime, downloader, report, preload })]);
@@ -157,12 +158,15 @@ if [ -f /var/lib/kubelet/config.yaml ]; then systemctl ${restart ? "restart" : "
   /** Starts the first control plane: brings an existing one back, or makes a new one. */
   async startControlPlane(runner: NodeRunner, runtime: Runtime, client: KubeClient): Promise<"created" | "restarted"> {
     await runtime.unpause(["kube-system"]).catch(() => 0);
-    // A missing kubelet config can be repaired. An existing etcd member holds the user's cluster.
-    if (await runner.output("if [ -d /var/lib/minikube/etcd/member ]; then echo existing; fi") === "existing") {
+    // A missing kubelet config can be repaired. An existing etcd member holds the user's cluster, unless its first start was cut short.
+    const state = await runner.output(`if [ -e ${UNFINISHED} ]; then echo unfinished; elif [ -d /var/lib/minikube/etcd/member ]; then echo existing; fi`);
+    if (state === "existing") {
       await this.restart(runner, runtime, client);
       return "restarted";
     }
-    await runner.script(`cp ${KUBEADM_YAML}.new ${KUBEADM_YAML}`);
+    if (state === "unfinished") await this.reset(runner, runtime);
+    await runner.script(`cp ${KUBEADM_YAML}.new ${KUBEADM_YAML}
+touch ${UNFINISHED}`);
     try {
       await this.init(runner);
     } catch (error) {
@@ -182,6 +186,7 @@ if [ -f /var/lib/kubelet/config.yaml ]; then systemctl ${restart ? "restart" : "
       // The rights of admin.conf work from here on.
       await runner.script("sed -i 's|/etc/kubernetes/super-admin.conf|/etc/kubernetes/admin.conf|' /etc/kubernetes/manifests/kube-vip.yaml");
     }
+    await runner.script(`rm -f ${UNFINISHED}`);
     return "created";
   }
 
@@ -275,7 +280,8 @@ echo ${this.version} > ${marker}`, { timeout: 360_000 });
 
   /** Undoes what kubeadm did on a node. */
   async reset(runner: NodeRunner, runtime: Runtime): Promise<void> {
-    await runner.script(`${this.kubeadm} reset --force --cri-socket=${runtime.endpoint} 2>&1
+    // The kubeadm of a start that was cut short may still be at work.
+    await runner.script(`pkill -x kubeadm; ${this.kubeadm} reset --force --cri-socket=${runtime.endpoint} 2>&1
 systemctl stop --force kubelet || true`, { allowFailure: true, timeout: 180_000 });
   }
 

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { arch, platform, release, type } from "node:os";
 import { AddonManager } from "../addons/index.js";
 import { Bootstrapper, hostAlias } from "../bootstrap/bootstrapper.js";
-import { kubeVipImage, splitFeatureGates } from "../bootstrap/config.js";
+import { kubeVipImage, splitFeatureGates, type CgroupFacts } from "../bootstrap/config.js";
 import { defaultCniScript, missingNetworkImage } from "../cni/index.js";
 import { DEFAULT_PROFILE, goArch } from "../config/home.js";
 import { hasKubernetes, isHighlyAvailable, machineName, type ClusterConfig, type NodeConfig } from "../config/types.js";
@@ -26,8 +26,7 @@ import { assignAddresses, dockerCertificates, fetchMaterial, maskPassword, provi
 import { diskUsed } from "./status.js";
 
 /** What a start needs to know besides the configuration. */
-interface StartFacts {
-  cgroupDriver: "systemd" | "cgroupfs";
+interface StartFacts extends CgroupFacts {
   restrictOomScore: boolean;
   /** Address by which nodes reach this computer. */
   hostIp: string;
@@ -263,10 +262,10 @@ export async function addNode(context: Context, config: ClusterConfig, node: Nod
 }
 
 /** Connects the parts that install Kubernetes. */
-export function makeBootstrapper(context: Context, config: ClusterConfig, facts: Pick<StartFacts, "cgroupDriver">, preload = true): Bootstrapper {
+export function makeBootstrapper(context: Context, config: ClusterConfig, facts: CgroupFacts, preload = true): Bootstrapper {
   return new Bootstrapper({
     home: context.home, config, report: context.report, certificates: context.certificates, downloader: context.downloader,
-    cgroupDriver: facts.cgroupDriver, daemonHost: context.engine(config.Driver).daemonHost(), preload, signal: context.signal,
+    cgroupDriver: facts.cgroupDriver, cgroupVersion: facts.cgroupVersion, daemonHost: context.engine(config.Driver).daemonHost(), preload, signal: context.signal,
   });
 }
 
@@ -282,6 +281,7 @@ sed -n 's/^cgroupDriver: *//p' /var/tmp/minikube/kubeadm.yaml 2>/dev/null | head
   return {
     // A cluster that was made with systemd keeps it when the option is not repeated.
     cgroupDriver: forced || info.cgroupVersion === 2 || stored === "systemd" ? "systemd" : "cgroupfs",
+    cgroupVersion: info.cgroupVersion,
     restrictOomScore: oom === "restricted" || info.rootless || gates.includes("KubeletInUserNamespace=true"),
     hostIp: await context.hostAddress(config, runner) ?? "",
   };

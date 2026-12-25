@@ -34,11 +34,16 @@ const KUBELET_FILE_OPTIONS: Record<string, string> = {
   FailCgroupV1: "failCgroupV1",
 };
 
+/** How the kernel and the container runtime group processes. */
+export interface CgroupFacts {
+  cgroupDriver: "systemd" | "cgroupfs";
+  cgroupVersion: 1 | 2;
+}
+
 /** What the container runtime adds to the configuration. */
-export interface RuntimeFacts {
+export interface RuntimeFacts extends CgroupFacts {
   /** CRI socket without a scheme. */
   socket: string;
-  cgroupDriver: "systemd" | "cgroupfs";
 }
 
 function options(extra: readonly ExtraOption[] | null, component: string): Record<string, string> {
@@ -102,7 +107,7 @@ export async function kubeadmConfig(config: ClusterConfig, node: NodeConfig, run
     hairpinMode: kubelet["hairpin-mode"] || "hairpin-veth",
     runtimeRequestTimeout: kubelet["runtime-request-timeout"] || "15m",
     ...(kubelet["FailCgroupV1"] !== undefined && { failCgroupV1: kubelet["FailCgroupV1"].toLowerCase() }),
-    ...(atLeast(version, "v1.35.0-alpha.0") && runtime.cgroupDriver !== "systemd" && { failCgroupV1: "false" }),
+    ...(atLeast(version, "v1.35.0-alpha.0") && runtime.cgroupVersion === 1 && { failCgroupV1: "false" }),
   };
   const template = await readAsset(`kubeadm/${atLeast(version, "v1.31.0") ? "v1beta4" : "v1beta3"}.yaml.tmpl`);
   return renderTemplate(template, {

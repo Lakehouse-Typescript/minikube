@@ -48,7 +48,7 @@ describe("kubeadm configuration", () => {
       it(`matches the original for ${folder} with ${name}`, async () => {
         const { runtime, config, node } = cases[name]!;
         const cluster = clusterFixture({ KubernetesConfig: { DNSDomain: "", ...config, ContainerRuntime: runtime, KubernetesVersion: `${folder}.0` } });
-        const actual = await kubeadmConfig(cluster, nodeFixture({ Name: "mk", ...node }), { socket: SOCKETS[runtime], cgroupDriver: "systemd" });
+        const actual = await kubeadmConfig(cluster, nodeFixture({ Name: "mk", ...node }), { socket: SOCKETS[runtime], cgroupDriver: "systemd", cgroupVersion: 2 });
         assert.equal(actual, readFileSync(`${fixtures}/${folder}/${file}`, "utf8"));
       });
     }
@@ -56,15 +56,22 @@ describe("kubeadm configuration", () => {
 
   it("puts feature gates of kubeadm below featureGates", async () => {
     const cluster = clusterFixture({ KubernetesConfig: { FeatureGates: "PublicKeysECDSA=true,Other=false" } });
-    const text = await kubeadmConfig(cluster, nodeFixture(), { socket: "/run/containerd/containerd.sock", cgroupDriver: "cgroupfs" });
+    const text = await kubeadmConfig(cluster, nodeFixture(), { socket: "/run/containerd/containerd.sock", cgroupDriver: "cgroupfs", cgroupVersion: 1 });
     const [, configuration] = parseAllDocuments(text).map((document) => (document as { toJS(): unknown }).toJS()) as Record<string, unknown>[];
     assert.deepEqual(configuration!["featureGates"], { PublicKeysECDSA: true });
+  });
+
+  it("lets the kubelet run on old control groups, with either driver", async () => {
+    for (const cgroupDriver of ["systemd", "cgroupfs"] as const) {
+      const text = await kubeadmConfig(clusterFixture(), nodeFixture(), { socket: "/s", cgroupDriver, cgroupVersion: 1 });
+      assert.match(text, /^failCgroupV1: false$/m);
+    }
   });
 
   it("escapes values that hold quotes", async () => {
     for (const version of ["v1.30.0", "v1.37.0"]) {
       const cluster = clusterFixture({ KubernetesConfig: { KubernetesVersion: version, ExtraOptions: [{ Component: "apiserver", Key: "x", Value: 'a"b\\c' }] } });
-      const text = await kubeadmConfig(cluster, nodeFixture(), { socket: "/s", cgroupDriver: "cgroupfs" });
+      const text = await kubeadmConfig(cluster, nodeFixture(), { socket: "/s", cgroupDriver: "cgroupfs", cgroupVersion: 1 });
       assert.match(JSON.stringify(parseAllDocuments(text).map((document) => (document as { toJS(): unknown }).toJS())), /a\\"b\\\\c/);
     }
   });
@@ -77,7 +84,7 @@ describe("kubeadm configuration", () => {
 
   it("gives the kubelet its options", () => {
     const cluster = clusterFixture({ KubernetesConfig: { ExtraOptions: [{ Component: "kubelet", Key: "max-pods", Value: "50" }, { Component: "kubelet", Key: "hairpin-mode", Value: "none" }] } });
-    const flags = kubeletFlags(cluster, nodeFixture({ Name: "m02", IP: "192.168.49.3", ControlPlane: false }), { socket: "/s", cgroupDriver: "cgroupfs" });
+    const flags = kubeletFlags(cluster, nodeFixture({ Name: "m02", IP: "192.168.49.3", ControlPlane: false }), { socket: "/s", cgroupDriver: "cgroupfs", cgroupVersion: 1 });
     assert.equal(flags["max-pods"], "50");
     assert.equal(flags["hostname-override"], "mk-m02");
     assert.equal(flags["node-ip"], "192.168.49.3");
@@ -89,7 +96,7 @@ describe("control plane upgrades", () => {
   it("writes both sets of static pods before starting kubelet and preserves etcd on failure", async () => {
     const config = clusterFixture({ Driver: "docker", Nodes: [nodeFixture()] });
     const context = new Context({ home: new MinikubeHome("."), env: {}, report: new CallbackReporter(undefined), logger: silentLogger });
-    const bootstrapper = makeBootstrapper(context, config, { cgroupDriver: "systemd" });
+    const bootstrapper = makeBootstrapper(context, config, { cgroupDriver: "systemd", cgroupVersion: 2 });
     const runner = context.runner(config);
     const client = new KubeClient({ host: "localhost", port: 8443, ca: "" });
     const scripts: string[] = [];
@@ -107,5 +114,25 @@ describe("control plane upgrades", () => {
     const phases = scripts.join("\n");
     assert.match(phases, /init phase control-plane all[\s\S]*init phase etcd local[\s\S]*init phase kubelet-start/);
     assert.doesNotMatch(phases, /reset --force/);
+  });
+
+  it("starts anew when the first start was cut short", async () => {
+    const config = clusterFixture({ Driver: "docker", Nodes: [nodeFixture()] });
+    const context = new Context({ home: new MinikubeHome("."), env: {}, report: new CallbackReporter(undefined), logger: silentLogger });
+    const bootstrapper = makeBootstrapper(context, config, { cgroupDriver: "systemd", cgroupVersion: 2 });
+    const runner = context.runner(config);
+    const client = new KubeClient({ host: "localhost", port: 8443, ca: "" });
+    const scripts: string[] = [];
+    runner.unpack = () => Promise.resolve();
+    runner.script = (script) => {
+      scripts.push(script);
+      return Promise.resolve({ status: 0, stdout: script.includes("echo unfinished") ? "unfinished" : "", stderr: "" });
+    };
+    try {
+      assert.equal(await bootstrapper.startControlPlane(runner, context.runtime(config, runner), client), "created");
+    } finally {
+      client.close();
+    }
+    assert.match(scripts.join("\n"), /kubeadm reset --force[\s\S]*touch \/var\/lib\/minikube\/\.unfinished[\s\S]*kubeadm init --config[\s\S]*rm -f \/var\/lib\/minikube\/\.unfinished/);
   });
 });
