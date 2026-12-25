@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, symlink } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { Minikube } from "../src/index.js";
 import { MinikubeHome } from "../src/config/home.js";
@@ -76,6 +76,53 @@ describe("cluster cleanup", posix, () => {
     await assert.rejects(client(box).delete("demo"), { code: "GUEST_DELETION" });
     assert.ok((await box.docker()).containers.demo);
     await client(box).cluster("demo");
+  });
+
+  for (const driver of ["docker", "podman"] as const) {
+    it(`preserves workers, mounts and scheduled stops when ${driver} reports a different control plane owner`, async () => {
+      await using box = await Sandbox.create({ containers: {
+        demo: { ...node, status: "running", labels: profileLabels("other") },
+        "demo-m02": { ...node, status: "running" },
+      } });
+      if (driver === "podman") await symlink(box.join("bin", "docker"), box.join("bin", "podman"));
+      const schedule = { InitiationTime: 1700000000, Duration: 3600000000000 };
+      const store = new ProfileStore(new MinikubeHome(box.path));
+      await store.save(clusterFixture({
+        Name: "demo", Driver: driver, ScheduledStop: schedule,
+        Nodes: [nodeFixture(), nodeFixture({ Name: "m02", ControlPlane: false })],
+      }));
+      const pid = await box.write(".minikube/profiles/demo/pid", "");
+      const mount = await box.write(".minikube/profiles/demo/.mount-process", "");
+      const cluster = await new Minikube({ home: box.path, env: box.env, rootless: true }).cluster("demo");
+      await assert.rejects(cluster.stop(), { code: "GUEST_NOT_RUNNING", message: /demo/ });
+      assert.deepEqual((await store.require("demo")).ScheduledStop, schedule);
+      assert.equal(await readFile(pid, "utf8"), "");
+      assert.equal(await readFile(mount, "utf8"), "");
+      assert.equal((await box.docker()).containers["demo-m02"]?.status, "running");
+      assert.ok((await box.dockerCalls()).every((args) => args.includes("inspect")));
+
+      const state = await box.docker();
+      await box.write("docker.json", JSON.stringify({ ...state, containers: { ...state.containers, demo: { ...node, status: "running" } } }));
+      await cluster.stop();
+      assert.deepEqual((await box.dockerCalls()).filter(([command]) => command === "stop").map((args) => args.at(-1)), ["demo-m02", "demo"]);
+      assert.equal((await store.require("demo")).ScheduledStop, null);
+      await assert.rejects(stat(pid), { code: "ENOENT" });
+      await assert.rejects(stat(mount), { code: "ENOENT" });
+    });
+  }
+
+  it("keeps the worker running if the engine loses contact during inspection", async () => {
+    await using box = await Sandbox.create({
+      containers: { "demo-m02": { ...node, status: "running" } },
+      rules: [{ match: "^container inspect demo ", status: 1, stderr: "connection refused" }],
+    });
+    await new ProfileStore(new MinikubeHome(box.path)).save(clusterFixture({
+      Name: "demo", Driver: "docker", Nodes: [nodeFixture(), nodeFixture({ Name: "m02", ControlPlane: false })],
+    }));
+    const cluster = await client(box).cluster("demo");
+    await assert.rejects(cluster.stop(), { code: "DRV_DOCKER_NOT_RUNNING" });
+    assert.equal((await box.docker()).containers["demo-m02"]?.status, "running");
+    assert.ok((await box.dockerCalls()).every((args) => args.includes("inspect")));
   });
 
   it("checks all running nodes before pausing or resuming a cluster", async () => {

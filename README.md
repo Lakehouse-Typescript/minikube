@@ -42,6 +42,10 @@ minikube stop
 minikube delete
 ```
 
+`minikube stop` checks ownership of the profile’s containers before clearing a scheduled stop or ending mounts.
+It stops workers first, then the control plane. If a container belongs to another profile, the existing
+schedule and mounts stay in place while you resolve the name conflict.
+
 `minikube completion --help` tells how to get completion for bash, zsh, fish and PowerShell.
 
 ## Library

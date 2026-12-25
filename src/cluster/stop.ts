@@ -36,6 +36,10 @@ export async function stopCluster(context: Context, name: string, options: { kee
     const config = await profiles.require(name);
     report.begin("stop", home.eventLog(name));
     try {
+      // Check the full profile before clearing schedules or stopping any worker.
+      // stopNode checks again because containers can change during shutdown.
+      const engine = context.engine(config.Driver);
+      await completeAll(config.Nodes.map((node) => engine.state(machineName(config, node), config.Name)));
       await stopBackground(context, name);
       if (config.ScheduledStop) {
         config.ScheduledStop = null;
