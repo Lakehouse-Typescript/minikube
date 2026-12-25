@@ -3,6 +3,9 @@
 With an existing cluster handle, give each command its own budget in milliseconds.
 
 ```ts
+import { Minikube } from "minikube";
+
+const cluster = await new Minikube().cluster("demo");
 const result = await cluster.exec(["hostname"], { timeout: 5_000 });
 console.log(result.stdout.toString());
 ```
