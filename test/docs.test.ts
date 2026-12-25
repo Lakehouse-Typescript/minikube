@@ -8,7 +8,7 @@ import { ERRORS } from "../src/errors.js";
 import { VERSION } from "../src/version.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const pages = ["README.md", ...readdirSync(join(root, "docs")).map((name) => join("docs", name))].map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }));
+const pages = ["README.md", "FEATURES.md", ...readdirSync(join(root, "docs")).map((name) => join("docs", name))].map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }));
 
 /** The anchor that GitHub gives to a heading. */
 const anchor = (heading: string): string => heading.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s/g, "-");
@@ -50,6 +50,5 @@ describe("the documentation", () => {
     for (const { path, text } of pages) for (const [code] of text.matchAll(/\b(MK|GUEST|HOST|DRV|PROVIDER|RSRC|K8S|SVC|IF|INET)_[A-Z_]+[A-Z]\b/g)) assert.ok(Object.hasOwn(ERRORS, code), `${path}: ${code}`);
     const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string };
     assert.equal(version, VERSION);
-    assert.ok(readFileSync(join(root, "CHANGELOG.md"), "utf8").includes(`\n## ${VERSION}\n`));
   });
 });

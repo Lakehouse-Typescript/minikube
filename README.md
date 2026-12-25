@@ -8,7 +8,7 @@ Podman, from the command line or from your own Node.js code.
 The clusters are real: the node images, kubeadm and Kubernetes itself are those of minikube v1.39.0. The files on disk are
 the same too, so both programs can work on the same clusters.
 
-[Quick start](#quick-start) · [Library](#library) · [Clusters in tests](#clusters-in-tests) · [Requirements](#requirements) ·
+[Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/minikube/blob/main/FEATURES.md) · [Library](#library) · [Clusters in tests](#clusters-in-tests) · [Requirements](#requirements) ·
 [Guides](#guides) · [Development](#development) · [License](#license)
 
 ## Quick start

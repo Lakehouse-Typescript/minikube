@@ -51,7 +51,6 @@
     "bin",
     "dist",
     "docs",
-    "CHANGELOG.md",
     "LICENSE",
     "README.md",
     "THIRD_PARTY_NOTICES"
