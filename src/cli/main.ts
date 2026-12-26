@@ -155,14 +155,14 @@ export async function main(words: readonly string[], env: NodeJS.ProcessEnv = pr
   let audit: { log: AuditLog; id: string } | undefined;
   let context: Context | undefined;
   try {
-    const settings = await new Context({ home, env, report, logger: silentLogger }).settings.all().catch((error: unknown) => {
+    const settings: Readonly<Record<string, unknown>> = await new Context({ home, env, report, logger: silentLogger }).settings.all().catch((error: unknown) => {
       // Never guess which cluster to delete when its configured name cannot be read.
       if (path.name !== "delete" || !isMinikubeError(error, "HOST_CONFIG_LOAD")) throw error;
       if (!flags.bool("all") && !(flags.source("profile") === "flag" && flags.string("profile"))) {
         throw new MinikubeError("HOST_CONFIG_LOAD", "Cannot read settings. Select the profile to delete explicitly with -p NAME or use --all.", { cause: error });
       }
       report.warning("Cannot read global settings. Using the explicit delete target.");
-      return { MaxAuditEntries: 1000 };
+      return {};
     });
     const configurable = new Set([...(tree.flags ?? []).map(({ name }) => name), "log_dir", "v", ...(CONFIGURABLE.has(path.name) ? (spec.flags ?? []).map(({ name }) => name) : [])]);
     flags.fallback = makeFallback(configurable, env, settings);

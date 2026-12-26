@@ -1,5 +1,5 @@
 /** Version of this package. A test keeps it equal to package.json. */
-export const VERSION = "0.1.1";
+export const VERSION = "0.1.2";
 
 /** The minikube release whose on-disk formats, defaults and CLI this package follows. */
 export const MINIKUBE_VERSION = "v1.39.0";
