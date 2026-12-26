@@ -51,16 +51,14 @@ minikube image load registry.k8s.io/metrics-server/metrics-server:v0.9.0
 minikube addons enable metrics-server --images=MetricsServer=registry.k8s.io/metrics-server/metrics-server:v0.9.0
 ```
 
-## Not supported
+## Drivers and Kubernetes versions
 
-- Drivers other than `docker` and `podman`. Options that only matter for virtual machines are accepted and have no effect.
-- Kubernetes older than 1.28 needs `--force`; older than 1.23 does not start at all.
-- The addon `efk`, which the original has switched off as well because its images are vulnerable.
-- `docker-env` needs a cluster with the container runtime docker or containerd, and `podman-env` one with CRI-O, as in the original.
+- Choose `docker` or `podman` as the driver. Both accept and ignore virtual machine options.
+- Use Kubernetes 1.28 or later for a standard start. Versions 1.23–1.27 require `--force`. The minimum version is 1.23.
+- The `efk` addon stays disabled because its images contain known vulnerabilities.
+- Use `docker-env` with Docker or containerd and `podman-env` with CRI-O.
 
-## Differences
-
-Where the original has a defect or stops half way, this program does not copy it.
+## CLI behavior
 
 Output for scripts:
 
@@ -70,7 +68,7 @@ Output for scripts:
 - `docker-env -o json|yaml|text` works with every shell.
 - `image` commands and `cache reload` end with 85 when there is no cluster, like all others. The original uses 14.
 
-Mistakes in a command:
+Command validation
 
 - An unknown subcommand, as in `addons enabel`, is an error with a suggestion. The original prints the help and ends with 0.
 - `config unset` refuses names that are not settings.
