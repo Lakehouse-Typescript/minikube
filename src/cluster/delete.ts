@@ -50,7 +50,11 @@ export async function deleteLocked(context: Context, name: string): Promise<bool
     // Keep the profile until every step that may need a retry has finished.
     if (known) {
       await kubeconfig.remove(name);
-      if ((await settings.get("profile")) === name) await settings.unset("profile");
+      const current = await settings.get("profile").catch((error: unknown) => {
+        if (!isMinikubeError(error, "HOST_CONFIG_LOAD")) throw error;
+        return undefined;
+      });
+      if (current === name) await settings.unset("profile");
     }
     for (const machine of machines) {
       const folder = home.machine(machine);

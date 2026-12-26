@@ -210,3 +210,18 @@ describe("the package", () => {
     for (const path of ["bin/minikube.js", "assets/commands.json", "assets/addons.json", "assets/known-issues.json"]) assert.ok(existsSync(fileURLToPath(new URL(`../${path}`, import.meta.url))), path);
   });
 });
+
+it("requires an explicit delete target when global settings are corrupt", posix, async () => {
+  await using box = await Sandbox.create();
+  const config = await box.write(".minikube/config/config.json", "{broken");
+  const profile = await box.write(".minikube/profiles/gone/config.json", "{broken");
+  const implicit = await box.cli(["delete"]);
+  assert.equal(implicit.status, 38);
+  assert.match(implicit.stderr, /-p NAME/);
+  assert.ok(existsSync(profile));
+  const result = await box.cli(["delete", "-p", "gone"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(!existsSync(profile));
+  assert.equal(await readFile(config, "utf8"), "{broken");
+  assert.equal((await box.cli(["status"])).status, 38);
+});

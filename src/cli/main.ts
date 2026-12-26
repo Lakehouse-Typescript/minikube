@@ -4,7 +4,7 @@ import { tmpdir, userInfo } from "node:os";
 import { basename, join } from "node:path";
 import { Context } from "../cluster/context.js";
 import { MinikubeHome, DEFAULT_PROFILE } from "../config/home.js";
-import { MinikubeError } from "../errors.js";
+import { MinikubeError, isMinikubeError } from "../errors.js";
 import { CallbackReporter, ConsoleReporter, errorCloudEvent, wantsStyle } from "../output/reporter.js";
 import { runInteractive } from "../util/exec.js";
 import { FileLogger, silentLogger } from "../util/log.js";
@@ -152,7 +152,15 @@ export async function main(words: readonly string[], env: NodeJS.ProcessEnv = pr
   let audit: { log: AuditLog; id: string } | undefined;
   let context: Context | undefined;
   try {
-    const settings = await new Context({ home, env, report, logger: silentLogger }).settings.all();
+    const settings = await new Context({ home, env, report, logger: silentLogger }).settings.all().catch((error: unknown) => {
+      // Never guess which cluster to delete when its configured name cannot be read.
+      if (path.name !== "delete" || !isMinikubeError(error, "HOST_CONFIG_LOAD")) throw error;
+      if (!flags.bool("all") && !(flags.source("profile") === "flag" && flags.string("profile"))) {
+        throw new MinikubeError("HOST_CONFIG_LOAD", "Cannot read settings. Select the profile to delete explicitly with -p NAME or use --all.", { cause: error });
+      }
+      report.warning("Cannot read global settings. Using the explicit delete target.");
+      return { MaxAuditEntries: 1000 };
+    });
     const configurable = new Set([...(tree.flags ?? []).map(({ name }) => name), "log_dir", "v", ...(CONFIGURABLE.has(path.name) ? (spec.flags ?? []).map(({ name }) => name) : [])]);
     flags.fallback = makeFallback(configurable, env, settings);
     const log = logPath(flags, home, path.name, args);
