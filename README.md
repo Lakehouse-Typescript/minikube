@@ -1,15 +1,14 @@
-# minikube
+# Minikube TypeScript — Local Kubernetes clusters
 
-Node.js 22.13.0+ · [npm][lh-pkg] · [Ecosystem][lh-hub]
+Start local Kubernetes clusters on Docker or Podman with a TypeScript API and minikube CLI. Automate a [minikube](https://minikube.sigs.k8s.io) environment directly from Node.js or manage it from your terminal.
 
-[minikube](https://minikube.sigs.k8s.io) written in TypeScript. It runs local Kubernetes clusters in containers on Docker or
-Podman, from the command line or from your own Node.js code.
-
-The clusters are real: the node images, kubeadm and Kubernetes itself are those of minikube v1.39.0. The files on disk are
-the same too, so both programs can work on the same clusters.
+Node.js 22.13.0+ · [`minikube` on npm][lh-pkg] · [Ecosystem][lh-hub]
 
 [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/minikube/blob/main/FEATURES.md) · [Library](#library) · [Clusters in tests](#clusters-in-tests) · [Requirements](#requirements) ·
 [Guides](#guides) · [Development](#development) · [License](#license)
+
+The clusters are real: the node images, kubeadm and Kubernetes itself are those of minikube v1.39.0. The files on disk are
+the same too, so both programs can work on the same clusters.
 
 ## Quick start
 
