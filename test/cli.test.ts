@@ -53,6 +53,15 @@ describe("the command line", posix, async () => {
     });
   }
 
+  it("lists the executable's help and version flags alongside the original command list", async () => {
+    await using box = await Sandbox.create();
+    const { status, stdout, stderr } = await box.cli(["--help"]);
+    assert.equal(status, 0);
+    assert.equal(stderr, "");
+    assert.match(stdout, /Usage: minikube <command>/);
+    assert.match(stdout, /--version\s+Print the version/);
+  });
+
   it("keeps messages out of standard output, where scripts expect values", async () => {
     await using box = await Sandbox.create();
     const { status, stdout, stderr } = await box.cli(["ip"]);
