@@ -72,12 +72,15 @@ export async function poll<T>(
     throwIfAborted(options.signal);
     try {
       const value = await check();
+      throwIfAborted(options.signal);
       if (value !== undefined) return value;
     } catch (error) {
       throwIfAborted(options.signal);
       lastError = messageOf(error);
     }
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw options.onTimeout(lastError);
+    await sleep(Math.min(options.interval ?? 250, remaining), options.signal);
     if (Date.now() >= deadline) throw options.onTimeout(lastError);
-    await sleep(options.interval ?? 250, options.signal);
   }
 }

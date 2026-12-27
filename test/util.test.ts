@@ -97,6 +97,22 @@ describe("waiting", () => {
     await assert.rejects(poll(() => Promise.reject(new Error("why")), { timeout: 5, interval: 1, onTimeout: (last) => new Error(`too late: ${last}`) }), /too late: why/);
   });
 
+  it("keeps the deadline when the interval is longer than the timeout", async () => {
+    let calls = 0;
+    await assert.rejects(poll(() => Promise.resolve(++calls > 1 ? true : undefined), {
+      timeout: 10, interval: 1000, onTimeout: () => new Error("deadline"),
+    }), /deadline/);
+    assert.equal(calls, 1);
+  });
+
+  it("observes cancellation during a successful readiness check", async () => {
+    const stop = new AbortController();
+    await assert.rejects(poll(() => {
+      stop.abort();
+      return Promise.resolve(true);
+    }, { timeout: 1000, signal: stop.signal, onTimeout: () => new Error("deadline") }), { code: "MK_INTERRUPTED" });
+  });
+
   it("stops when the signal aborts", async () => {
     const stop = new AbortController();
     const waiting = sleep(60_000, stop.signal);
