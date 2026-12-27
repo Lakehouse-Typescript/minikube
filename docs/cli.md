@@ -110,6 +110,7 @@ Images:
 
 Other:
 
-- `stop --schedule` tells when it will happen and how to cancel it.
+- `stop --schedule=30m` replaces any previous timer for the profile. Use `stop --cancel-scheduled` to cancel it.
+  A delay of `0s` stops the cluster immediately. Negative delays are rejected.
 - Completion offers values, such as profiles, addons, nodes and versions, and passes on to the completion of kubectl.
 - `config defaults kubernetes-version` also lists versions that are newer than the default.

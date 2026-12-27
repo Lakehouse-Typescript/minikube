@@ -25,6 +25,7 @@ async function stop(run: Invocation): Promise<void> {
     return;
   }
   const delay = flags.duration("schedule");
+  if (delay < 0) throw usage("--schedule cannot be negative");
   const keepContext = flags.bool("keep-context-active");
   if (delay > 0) {
     for (const name of names) {

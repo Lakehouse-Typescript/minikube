@@ -1,7 +1,7 @@
 import { machineName, type ClusterConfig, type NodeConfig } from "../config/types.js";
 import { MinikubeError, isMinikubeError, messageOf } from "../errors.js";
 import { completeAll, retry } from "../util/async.js";
-import { stopBackground } from "./background.js";
+import { ownsScheduledStop, stopBackground } from "./background.js";
 import type { Context } from "./context.js";
 
 /** Stops one node. Gives false when it was not there. */
@@ -30,10 +30,12 @@ export async function stopNode(context: Context, config: ClusterConfig, node: No
 }
 
 /** Stops a cluster and keeps its data. Gives back how many nodes it stopped. */
-export async function stopCluster(context: Context, name: string, options: { keepContext?: boolean | undefined } = {}): Promise<number> {
+export async function stopCluster(context: Context, name: string, options: { keepContext?: boolean | undefined; scheduled?: boolean } = {}): Promise<number> {
   return context.profiles.withLock(name, context.signal, async () => {
     const { home, profiles, report, kubeconfig } = context;
+    if (options.scheduled && !(await ownsScheduledStop(context, name))) return 0;
     const config = await profiles.require(name);
+    if (options.scheduled && !config.ScheduledStop) return 0;
     report.begin("stop", home.eventLog(name));
     try {
       // Check the full profile before clearing schedules or stopping any worker.

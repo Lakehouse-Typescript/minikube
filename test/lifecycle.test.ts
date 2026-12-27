@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile, stat, symlink } from "node:fs/promises";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { Minikube } from "../src/index.js";
 import { MinikubeHome } from "../src/config/home.js";
 import { ProfileStore } from "../src/config/profiles.js";
+import { poll } from "../src/util/async.js";
+import { run } from "../src/util/exec.js";
 import { clusterFixture, nodeFixture } from "./helpers/cluster.js";
 import { Sandbox, profileLabels } from "./helpers/sandbox.js";
 
@@ -166,6 +169,71 @@ describe("cluster cleanup", posix, () => {
     const log = await box.write(".minikube/profiles/demo/events.json", "previous");
     await assert.rejects(client(box).delete("demo", { signal: AbortSignal.abort() }), { code: "MK_INTERRUPTED" });
     assert.equal(await readFile(log, "utf8"), "previous");
+    assert.deepEqual(await box.dockerCalls(), []);
+  });
+});
+
+describe("scheduled stops", posix, () => {
+  const schedule = { InitiationTime: 1700000000, Duration: 3600000000000 };
+
+  async function scheduled(box: Sandbox) {
+    const store = new ProfileStore(new MinikubeHome(box.path));
+    await store.save(clusterFixture({ Name: "demo", Driver: "docker", Nodes: [nodeFixture()], ScheduledStop: schedule }));
+    await box.write(".minikube/profiles/demo/pid", "1");
+    return client(box).cluster("demo");
+  }
+
+  it("lets only one of several simultaneous cancellations claim the schedule", async () => {
+    await using box = await Sandbox.create();
+    const cluster = await scheduled(box);
+    const results = await Promise.all(Array.from({ length: 5 }, () => cluster.cancelStop()));
+    assert.equal(results.filter(Boolean).length, 1);
+    assert.equal((await cluster.config()).ScheduledStop, null);
+    await assert.rejects(stat(box.home("profiles/demo/pid")), { code: "ENOENT" });
+  });
+
+  it("preserves the timer on abort or failure to start a replacement", async () => {
+    await using box = await Sandbox.create();
+    const cluster = await scheduled(box);
+    const signal = AbortSignal.abort();
+    await assert.rejects(cluster.cancelStop({ signal }), { code: "MK_INTERRUPTED" });
+    await assert.rejects(cluster.stopAfter("1s", { signal }), { code: "MK_INTERRUPTED" });
+    await box.write(".minikube/logs", "not a directory");
+    await assert.rejects(cluster.stopAfter("1s"), { code: "EEXIST" });
+    assert.deepEqual((await cluster.config()).ScheduledStop, schedule);
+    assert.equal(await readFile(box.home("profiles/demo/pid"), "utf8"), "1");
+  });
+
+  it("ignores a timer that wakes up after another one has taken its place", async () => {
+    await using box = await Sandbox.create({ containers: { demo: { ...node, status: "running" } } });
+    const cluster = await scheduled(box);
+    const helper = fileURLToPath(new URL("../src/cluster/minikube-scheduled-stop.ts", import.meta.url));
+    await run(process.execPath, ["--import", import.meta.resolve("tsx"), helper, box.path, "demo", "1", "false"], { env: box.env });
+    assert.deepEqual(await box.dockerCalls(), []);
+    assert.deepEqual((await cluster.config()).ScheduledStop, schedule);
+    assert.equal(await readFile(box.home("profiles/demo/pid"), "utf8"), "1");
+  });
+
+  it("runs the active timer with the same rootless Podman setting", async () => {
+    await using box = await Sandbox.create({ containers: { demo: { ...node, status: "running" } } });
+    await symlink(box.join("bin", "docker"), box.join("bin", "podman"));
+    const store = new ProfileStore(new MinikubeHome(box.path));
+    await store.save(clusterFixture({ Name: "demo", Driver: "podman", Nodes: [nodeFixture()] }));
+    const cluster = await new Minikube({ home: box.path, env: box.env, rootless: true }).cluster("demo");
+    await cluster.stopAfter(1);
+    await poll(async () => (await box.docker()).containers.demo?.status === "exited" ? true : undefined,
+      { timeout: 30_000, onTimeout: () => new Error("scheduled stop did not run") });
+    await store.withLock("demo", undefined, async () => {
+      assert.equal((await cluster.config()).ScheduledStop, null);
+      await assert.rejects(stat(box.home("profiles/demo/pid")), { code: "ENOENT" });
+    });
+  });
+
+  it("rejects a negative CLI delay without stopping the cluster", async () => {
+    await using box = await Sandbox.create({ containers: { demo: { ...node, status: "running" } } });
+    await profile(box);
+    const result = await box.cli(["stop", "-p", "demo", "--schedule=-1s"]);
+    assert.equal(result.status, 14);
     assert.deepEqual(await box.dockerCalls(), []);
   });
 });
