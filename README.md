@@ -172,6 +172,16 @@ npm run test:live
 `npm test` needs no container engine: a stand-in for `docker` answers in its place. `npm run test:live` makes real clusters. It takes
 the settings that [test/live/common.ts](test/live/common.ts) describes.
 
+### Check download reuse
+
+The HTTP fixtures verify a pinned archive locally before reuse. They also
+follow proxy selection, retry a temporary server failure and check the
+installed file mode and checksum.
+
+```sh
+node --import tsx --test test/http.test.ts
+```
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
