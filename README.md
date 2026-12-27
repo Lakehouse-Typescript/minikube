@@ -32,9 +32,12 @@ of the same version then start without a network.
 Commands and options are those of minikube, so its [documentation](https://minikube.sigs.k8s.io/docs/) applies:
 
 ```sh
-minikube image build -t my-app .            # build inside the cluster; no registry needed
-minikube kubectl -- create deployment my-app --image=my-app
-minikube service my-app                     # open a service in the browser
+# Use a Dockerfile for an HTTP app that listens on port 8080.
+minikube image build -t my-app:local .
+minikube kubectl -- create deployment my-app --image=my-app:local
+minikube kubectl -- rollout status deployment/my-app
+minikube kubectl -- expose deployment my-app --type=NodePort --port=8080
+minikube service my-app
 minikube addons enable ingress
 minikube node add
 minikube stop
