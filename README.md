@@ -153,6 +153,12 @@ async function inspect(label: string) {
 console.log(await Promise.allSettled([inspect("blue"), inspect("green")]));
 ```
 
+## Narrow caught errors
+
+With `isMinikubeError(error, 'MK_INTERRUPTED')`, TypeScript narrows
+`error.code` to `'MK_INTERRUPTED'`. Passing several codes narrows it to
+their union. Calling `isMinikubeError(error)` keeps the full code type.
+
 ## Development
 
 ```sh

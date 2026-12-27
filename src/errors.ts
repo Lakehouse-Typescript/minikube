@@ -190,6 +190,10 @@ function shorten(text: string): string {
 }
 
 /** Reports whether a value is a {@link MinikubeError}, with one of the given codes if any are given. */
+export function isMinikubeError<Code extends ErrorCode>(
+  value: unknown, code: Code, ...others: Code[]
+): value is MinikubeError & { readonly code: Code };
+export function isMinikubeError(value: unknown, ...codes: ErrorCode[]): value is MinikubeError;
 export function isMinikubeError(value: unknown, ...codes: ErrorCode[]): value is MinikubeError {
   return value instanceof MinikubeError && (codes.length === 0 || codes.includes(value.code));
 }
