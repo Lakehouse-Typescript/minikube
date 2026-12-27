@@ -58,14 +58,19 @@ Install the library in your project.
 npm install minikube
 ```
 
+Use a fresh `demo` profile and an `app` directory with a Dockerfile for a
+server that listens on port 8080. This example closes the service tunnel
+before deleting the cluster, including when the request fails.
+
 ```ts
 import { Minikube } from "minikube";
 
 const minikube = new Minikube();
 const cluster = await minikube.start({ name: "demo", nodes: 2, kubernetesVersion: "v1.37.0" });
 
-await cluster.images.build({ source: "./app", tag: "app:dev" });
-await cluster.apply(`
+try {
+  await cluster.images.build({ source: "./app", tag: "app:dev" });
+  await cluster.apply(`
 apiVersion: v1
 kind: Pod
 metadata: { name: app, labels: { app: app } }
@@ -77,13 +82,15 @@ metadata: { name: app }
 spec: { selector: { app: app }, ports: [{ port: 80, targetPort: 8080 }] }
 `);
 
-{
-  await using app = await cluster.services.open("app", { wait: 60_000 });
-  console.log(await (await fetch(app.urls[0]!)).text());
-}
+  {
+    await using app = await cluster.services.open("app", { wait: 60_000 });
+    console.log(await (await fetch(app.urls[0]!)).text());
+  }
 
-console.log(await cluster.status());
-await cluster.delete();
+  console.log(await cluster.status());
+} finally {
+  await cluster.delete();
+}
 ```
 
 No kubectl and no Docker client library is needed. `cluster.kubeconfig()` gives the text that any Kubernetes client reads.
