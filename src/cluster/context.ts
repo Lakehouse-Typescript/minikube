@@ -81,7 +81,7 @@ export class Context {
       throw new MinikubeError("DRV_UNSUPPORTED_OS", `The driver '${driver}' is not supported by minikube`, { advice: "Use the docker or podman driver" });
     }
     let engine = this.engines.get(driver);
-    if (!engine) this.engines.set(driver, engine = new Engine(driver, this.env, this.logger, this.signal, this.rootless));
+    if (!engine) this.engines.set(driver, engine = new Engine(driver, this.env, this.logger, this.signal, this.rootless, this.report));
     return engine;
   }
 

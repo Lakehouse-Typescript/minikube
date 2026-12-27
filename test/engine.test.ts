@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import os from "node:os";
 import { describe, it } from "node:test";
 import { Engine, type NodeContainerOptions } from "../src/oci/engine.js";
 import { silentLogger } from "../src/util/log.js";
@@ -8,6 +9,34 @@ const engineOf = (box: Sandbox, env: NodeJS.ProcessEnv = {}): Engine => new Engi
 const node: NodeContainerOptions = {
   name: "demo", profile: "demo", image: "kicbase:1", role: "control-plane", network: "demo", ip: "192.168.49.2", memoryMegabytes: 3072, cpus: 2, volumes: ["/src:/dst:ro"], publish: ["80:80"], ports: [22, 8443], listenAddress: "", environment: { A: "b c" }, gpus: "",
 };
+
+describe("subnet checks without host interfaces", { skip: process.platform === "win32" }, () => {
+  it("warns and still rejects overlaps with engine networks when access is denied", async (t) => {
+    await using box = await Sandbox.create({ networks: { old: { subnet: "192.168.49.0/24" } } });
+    const denied = Object.assign(new Error("uv_interface_addresses"), { code: "ERR_SYSTEM_ERROR", errno: os.constants.errno.EPERM });
+    t.mock.method(os, "networkInterfaces", () => { throw denied; });
+    const warnings: string[] = [];
+    const engine = new Engine("docker", box.env, silentLogger, undefined, false, { warnOnce: (message) => warnings.push(message) });
+    await assert.rejects(engine.ensureNetwork("demo", { subnet: "192.168.49.0/24" }), { code: "IF_DEDICATED_NETWORK", message: /overlaps/ });
+    assert.match(warnings[0]!, /Only docker networks/);
+    assert.deepEqual(Object.keys((await box.docker()).networks), ["old"]);
+  });
+
+  it("does not create a network if both inventories are unavailable", async (t) => {
+    await using box = await Sandbox.create({ rules: [{ match: "^network ls", status: 1, stderr: "engine unavailable" }] });
+    t.mock.method(os, "networkInterfaces", () => { throw Object.assign(new Error("denied"), { code: "EACCES" }); });
+    await assert.rejects(engineOf(box).ensureNetwork("demo"), /engine unavailable/);
+    assert.deepEqual((await box.docker()).networks, {});
+  });
+
+  it("propagates unrelated system errors", async (t) => {
+    await using box = await Sandbox.create();
+    const failure = Object.assign(new Error("no memory"), { code: "ERR_SYSTEM_ERROR", errno: os.constants.errno.ENOMEM });
+    t.mock.method(os, "networkInterfaces", () => { throw failure; });
+    await assert.rejects(engineOf(box).ensureNetwork("demo"), failure);
+    assert.deepEqual((await box.docker()).networks, {});
+  });
+});
 
 describe("the container engine", { skip: process.platform === "win32" && "the fake docker is a script", concurrency: true }, () => {
   it("starts a node with all it needs", async () => {

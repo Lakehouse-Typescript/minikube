@@ -78,6 +78,8 @@ Command validation
 Clusters:
 
 - `start` waits until the default service account is there, so that pods can be made at once.
+- If the operating system denies access to host network interfaces, `start` warns and checks the container engine's
+  networks. Conflicts with host-only networks can go undetected. Use `--subnet` to choose a known free range.
 - Nodes join side by side, and `node add` waits until the node is ready.
 - `node add` on a cluster with one node and the container runtime docker changes the pod network to one that spans nodes. The pods start
   again with new addresses. The original keeps the network for a single node until the next start.

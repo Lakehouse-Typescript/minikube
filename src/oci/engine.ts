@@ -1,7 +1,8 @@
 import { stat } from "node:fs/promises";
-import { networkInterfaces } from "node:os";
+import os from "node:os";
 import type { DriverName } from "../config/types.js";
 import { CommandError, MinikubeError, isMinikubeError } from "../errors.js";
+import type { Reporter } from "../output/reporter.js";
 import { poll } from "../util/async.js";
 import { run, which, type CommandResult, type RunOptions } from "../util/exec.js";
 import { ifExists } from "../util/fs.js";
@@ -95,6 +96,7 @@ export class Engine {
     private readonly logger: Logger,
     private readonly signal: AbortSignal | undefined,
     private readonly rootless = false,
+    private readonly report?: Pick<Reporter, "warnOnce">,
   ) {}
 
   /** Program and leading arguments: Podman needs root on Linux unless it is rootless. */
@@ -233,17 +235,40 @@ export class Engine {
     throw new MinikubeError("IF_DEDICATED_NETWORK", `cannot create network ${name}: ${lastFailure}`, { advice: "Choose another subnet with --subnet, for example --subnet=192.168.200.0" });
   }
 
-  private async takenNetworks(): Promise<Network4[]> {
-    const taken = Object.values(networkInterfaces()).flatMap((addresses) => addresses ?? [])
+  private hostNetworks(): Network4[] | undefined {
+    let interfaces: ReturnType<typeof os.networkInterfaces>;
+    try {
+      interfaces = os.networkInterfaces();
+    } catch (error) {
+      // Node can wrap a denied uv_interface_addresses call in ERR_SYSTEM_ERROR with a numeric errno.
+      if (!(error instanceof Error)) throw error;
+      const { code, errno } = error as NodeJS.ErrnoException;
+      const denied = code === "EPERM" || code === "EACCES" || (code === "ERR_SYSTEM_ERROR" &&
+        (Math.abs(errno ?? 0) === os.constants.errno.EPERM || Math.abs(errno ?? 0) === os.constants.errno.EACCES));
+      if (!denied) throw error;
+      this.report?.warnOnce(`Cannot read host network interfaces. Only ${this.driver} networks will be checked for subnet conflicts.`);
+      return undefined;
+    }
+    return Object.values(interfaces).flatMap((addresses) => addresses ?? [])
       .filter((address) => address.family === "IPv4" && !address.internal && address.cidr)
       .map((address) => parseNetwork(address.cidr!));
-    const { stdout } = await this.run(["network", "ls", "--quiet"], { allowFailure: true });
+  }
+
+  private async takenNetworks(): Promise<Network4[]> {
+    const host = this.hostNetworks();
+    const taken = host ?? [];
+    // If we cannot check the host, require a successful inventory from the engine.
+    const allowFailure = host !== undefined;
+    const { stdout } = await this.run(["network", "ls", "--quiet"], { allowFailure });
     const ids = stdout.split("\n").filter(Boolean);
     if (ids.length > 0) {
-      const inspected = await this.run(["network", "inspect", ...ids], { allowFailure: true });
+      const inspected = await this.run(["network", "inspect", ...ids], { allowFailure });
       try {
-        taken.push(...networkSubnets(JSON.parse(inspected.stdout) as unknown).filter((subnet) => !subnet.includes(":")).map(parseNetwork));
+        const networks: unknown = JSON.parse(inspected.stdout);
+        if (!Array.isArray(networks)) throw new Error("expected a list of networks");
+        taken.push(...networkSubnets(networks).filter((subnet) => !subnet.includes(":")).map(parseNetwork));
       } catch {
+        if (!allowFailure) throw new MinikubeError("IF_DEDICATED_NETWORK", `Cannot read the network list from ${this.driver}`);
         // A network vanished in between. The engine still refuses overlaps.
       }
     }
