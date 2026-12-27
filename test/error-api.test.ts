@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MinikubeError, isMinikubeError } from "../src/errors.js";
+import { isMinikubeError as fromRoot } from "../src/index.js";
 
 test("MinikubeError matches by class and code", () => {
+  assert.equal(fromRoot, isMinikubeError);
   const error: unknown = new MinikubeError("MK_INTERRUPTED", "Stopped");
   assert.equal(isMinikubeError(error, "MK_USAGE"), false);
   assert.equal(isMinikubeError(error, "MK_USAGE", "MK_INTERRUPTED"), true);
