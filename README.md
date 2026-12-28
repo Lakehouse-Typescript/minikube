@@ -2,7 +2,7 @@
 
 Start a Kubernetes cluster from Node.js or the minikube CLI. Build a local image, deploy it with kubectl and open the service from a test or your browser.
 
-Node.js 22.13+ · [`minikube` on npm](https://www.npmjs.com/package/minikube) · [Features](https://github.com/Lakehouse-Typescript/minikube/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.13+ · [`minikube` on npm](https://www.npmjs.com/package/minikube) · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/minikube/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Requirements
 

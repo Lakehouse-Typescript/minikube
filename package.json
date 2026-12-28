@@ -53,6 +53,7 @@
     "docs",
     "LICENSE",
     "README.md",
+    "FEATURES.md",
     "THIRD_PARTY_NOTICES"
   ],
   "scripts": {
