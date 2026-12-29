@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { commands } from "../src/cli/commands/index.js";
@@ -60,6 +60,16 @@ describe("the command line", posix, async () => {
     assert.equal(stderr, "");
     assert.match(stdout, /Usage: minikube <command>/);
     assert.match(stdout, /--version\s+Print the version/);
+  });
+
+  it("prints both versions before creating a log or profile", async () => {
+    await using box = await Sandbox.create();
+    const { status, stdout, stderr } = await box.cli(["--version"]);
+    assert.equal(status, 0);
+    assert.equal(stderr, "");
+    assert.equal(stdout, `minikube version: ${MINIKUBE_VERSION}\nminikube version: v${VERSION}\n`);
+    assert.equal((await readdir(box.path)).some(name => name.endsWith(".log")), false);
+    assert.equal(existsSync(box.home()), false);
   });
 
   it("keeps messages out of standard output, where scripts expect values", async () => {

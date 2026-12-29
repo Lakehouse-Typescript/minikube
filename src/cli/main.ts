@@ -10,6 +10,7 @@ import { runInteractive } from "../util/exec.js";
 import { FileLogger, silentLogger } from "../util/log.js";
 import { AuditLog } from "./audit.js";
 import { commands } from "./commands/index.js";
+import { printVersion } from "./commands/information.js";
 import { complete, completionText } from "./completion.js";
 import { cachedKubectl, kubectlTarget } from "./commands/nodes.js";
 import { explain, failureText } from "./failure.js";
@@ -105,6 +106,10 @@ export function wordsOf(program: string, words: readonly string[]): readonly str
 
 /** Runs the command line and gives back the exit code. */
 export async function main(words: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
+  if (words.length === 1 && words[0] === "--version") {
+    printVersion();
+    return 0;
+  }
   const tree = await commandTree();
   if (words[0] === "__complete" || words[0] === "__completeNoDesc") return answerShell(tree, words.slice(1), words[0] === "__complete", env);
   const emoji = wantsStyle(process.stdout, env);
@@ -134,7 +139,7 @@ export async function main(words: readonly string[], env: NodeJS.ProcessEnv = pr
   if (helpFirst || flags.bool("help") || isGroup) {
     print(helpText(path));
     if (path.name === "" && flags.bool("help")) {
-      print("\nUsage: minikube <command> [options]\n\n  -h, --help  Show this help\n  --version   Print the version\n");
+      print("\nUsage: minikube <command> [options]\n\n  -h, --help  Show this help\n  --version   Print the version\n\nExample:\n  minikube status\n");
     }
     return 0;
   }

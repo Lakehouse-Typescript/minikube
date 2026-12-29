@@ -1,6 +1,6 @@
-# Minikube TypeScript — Local Kubernetes clusters on Docker or Podman
+# Minikube TypeScript
 
-Start a Kubernetes cluster from Node.js or the minikube CLI. Build a local image, deploy it with kubectl and open the service from a test or your browser.
+Start a local Kubernetes cluster on Docker or Podman. Use the `minikube` CLI or the Node.js API to build an image, deploy it with `kubectl` and test the service in a browser or from your code.
 
 Node.js 22.13+ · [`minikube` on npm](https://www.npmjs.com/package/minikube) · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/minikube/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
@@ -11,23 +11,27 @@ Node.js 22.13+ · [`minikube` on npm](https://www.npmjs.com/package/minikube) ·
 
 ## Quick start
 
-Start the default cluster and check its Pods across all namespaces.
+Install the CLI and check the version.
 
 ```sh
 npm install --global minikube
 minikube version
 ```
 
+Start the default cluster and list pods across all namespaces. The first start downloads about 900 MB of images.
+
 ```sh
 minikube start
 minikube kubectl -- get pods -A
 ```
 
-Allow about 900 MB for the initial image download. Run `minikube status` to check the node, control plane and kubeconfig. Use `minikube stop` to pause the cluster and `minikube start` to resume.
+You’ll see each pod’s namespace, name and status. For a closer look at the node, control plane and kubeconfig, run `minikube status`.
+
+Use `minikube stop` when you’re done and `minikube start` to pick up where you left off.
 
 ## Library
 
-Run `npm install minikube` in your project. The [TypeScript deployment](docs/recipes.md#library) starts two nodes, builds a local app and reads the response through a service tunnel.
+Install the library with `npm install minikube`. The [TypeScript example](docs/recipes.md#library) starts two nodes, builds a local app and reads its response through a service tunnel.
 
 ## Clusters in tests
 

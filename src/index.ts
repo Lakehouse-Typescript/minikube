@@ -12,7 +12,8 @@ export type { ClusterConfig, ContainerRuntime, DriverName, ExtraOption, Kubernet
 export type { CommandResult } from "./util/exec.js";
 export type { DriverHealth } from "./cluster/driver.js";
 export type { Duration, StartOptions } from "./cluster/options.js";
-export type { ForwardedService, ServiceInfo, ServicePort, ServiceUrlOptions } from "./network/services.js";
+export { describeServices, type ForwardedService, type ServiceInfo, type ServicePort, type ServiceUrlOptions } from "./network/services.js";
+export type { KubeService } from "./kube/client.js";
 export type { LogSection } from "./cluster/logs.js";
 export type { NodeImage } from "./runtime/index.js";
 export type { Operation, ProgressEvent, StepName } from "./output/reporter.js";

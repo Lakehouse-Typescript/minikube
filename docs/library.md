@@ -136,6 +136,23 @@ console.log(tunnel.status);
 `open` works for services of every type and on every operating system. Services of type NodePort also have a `url` in
 `cluster.services.list()` where the nodes can be reached directly, which is so on Linux.
 
+For a Kubernetes ServiceList you already have, call `describeServices` with a reachable node IP.
+It uses the same formatting as the cluster API, including brackets around IPv6 addresses.
+Cluster list calls follow continuation pages and retain the label selector.
+
+```ts
+import { describeServices } from "minikube";
+
+const serviceList = {
+  items: [{
+    metadata: { namespace: "sales", name: "receipts" },
+    spec: { type: "NodePort", ports: [{ name: "http", port: 80, nodePort: 31080 }] },
+  }],
+};
+const services = describeServices(serviceList, { nodeIp: "2001:db8::7" });
+const urls = services.flatMap(service => service.ports.flatMap(port => port.url ? [port.url] : []));
+```
+
 ## Nodes and addons
 
 ```ts

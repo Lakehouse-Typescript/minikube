@@ -69,6 +69,11 @@ const COMPONENTS: Readonly<Record<string, string>> = Object.fromEntries(
   ["buildctl", "containerd", "cri-dockerd", "crictl", "crio", "crun", "ctr", "docker", "dockerd", "podman", "runc"].map((name) => [name, `${name} --version`]),
 );
 
+export function printVersion(): void {
+  printLine(`minikube version: ${MINIKUBE_VERSION}`);
+  printLine(`minikube version: v${VERSION}`);
+}
+
 async function version(run: Invocation): Promise<void> {
   const { context, flags } = run;
   const output = flags.string("output").toLowerCase();
@@ -88,8 +93,7 @@ async function version(run: Invocation): Promise<void> {
     return output === "json" ? printLine(goJson(all)) : printLine(stringify(all));
   }
   if (short) return printLine(MINIKUBE_VERSION);
-  printLine(`minikube version: ${MINIKUBE_VERSION}`);
-  printLine(`minikube version: v${VERSION}`);
+  printVersion();
   for (const [name, text] of Object.entries(sorted)) printLine(`\n${name}:\n${text}`);
 }
 

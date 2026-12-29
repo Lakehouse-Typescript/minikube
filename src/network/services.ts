@@ -1,4 +1,4 @@
-import { connect } from "node:net";
+import { connect, isIPv6 } from "node:net";
 import type { Context } from "../cluster/context.js";
 import { requirePrimary } from "../cluster/context.js";
 import type { ClusterConfig } from "../config/types.js";
@@ -43,18 +43,41 @@ export const DEFAULT_URL_FORMAT = "http://{{.IP}}:{{.Port}}";
 
 /** Fills in the template of a URL. */
 export function formatUrl(ip: string, port: number, name: string, options: ServiceUrlOptions): string {
-  const url = new Template(options.format ?? DEFAULT_URL_FORMAT).render({ IP: ip, Port: port, Name: name });
-  return options.https ? url.replace(/^http:/, "https:") : url;
+  return serviceFormatter(ip, options)(port, name);
 }
 
-function describeService(service: KubeService, ip: string | undefined, options: ServiceUrlOptions): ServiceInfo {
+function serviceFormatter(ip: string, options: ServiceUrlOptions): (port: number, name: string) => string {
+  if (options.format === undefined || options.format === DEFAULT_URL_FORMAT) {
+    const host = isIPv6(ip) ? `[${ip}]` : ip;
+    const prefix = `${options.https ? "https" : "http"}://${host}:`;
+    return (port) => `${prefix}${port}`;
+  }
+  const source = options.format;
+  let template: Template | undefined;
+  return (port, name) => {
+    template ??= new Template(source);
+    const url = template.render({ IP: ip, Port: port, Name: name });
+    return options.https ? url.replace(/^http:/, "https:") : url;
+  };
+}
+
+function describeService(service: KubeService, format: ReturnType<typeof serviceFormatter> | undefined): ServiceInfo {
   return {
     namespace: service.metadata.namespace ?? "default", name: service.metadata.name, type: service.spec.type ?? "ClusterIP", clusterIp: service.spec.clusterIP ?? "",
     ports: (service.spec.ports ?? []).map(({ name, port, nodePort, protocol = "TCP" }) => {
       const title = name ? `${name}/${port}` : String(port);
-      return { name: title, port, protocol, nodePort, url: nodePort && ip ? formatUrl(ip, nodePort, title, options) : undefined };
+      return { name: title, port, protocol, nodePort, url: nodePort ? format?.(nodePort, title) : undefined };
     }),
   };
+}
+
+/** Convert a Kubernetes ServiceList into the same summaries as cluster.services.list(). */
+export function describeServices(
+  list: { readonly items: readonly KubeService[] | null },
+  options: ServiceUrlOptions & { nodeIp?: string | undefined } = {},
+): ServiceInfo[] {
+  const format = options.nodeIp ? serviceFormatter(options.nodeIp, options) : undefined;
+  return (list.items ?? []).map((service) => describeService(service, format));
 }
 
 /** Address of the nodes for this computer, or `undefined` when only forwarded ports reach them. */
@@ -68,7 +91,7 @@ export async function listServices(context: Context, config: ClusterConfig, opti
   const client = await context.client(config);
   try {
     const services = await client.list<KubeService>(options.namespace ? `/api/v1/namespaces/${encodeURIComponent(options.namespace)}/services` : "/api/v1/services");
-    return services.map((service) => describeService(service, ip, options));
+    return describeServices({ items: services }, { ...options, nodeIp: ip });
   } finally {
     client.close();
   }
@@ -86,7 +109,7 @@ export async function findService(context: Context, config: ClusterConfig, name:
         const service = await client.get<KubeService>(`/api/v1/namespaces/${encodeURIComponent(namespace)}/services/${encodeURIComponent(name)}`);
         const late = Date.now() >= deadline;
         if (service.spec.ports?.length && (await hasPod(client, service, late ? "running" : "ready"))) {
-          const found = describeService(service, ip, options);
+          const found = describeService(service, ip ? serviceFormatter(ip, options) : undefined);
           if (ip) await untilOpen(ip, found.ports.flatMap(({ nodePort, protocol }) => (nodePort && protocol === "TCP" ? [nodePort] : [])), context.signal);
           return found;
         }

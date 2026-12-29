@@ -146,8 +146,21 @@ export class KubeClient {
 
   /** Lists objects. */
   async list<T extends KubeObject>(path: string, selector?: string): Promise<T[]> {
-    const { items } = await this.call<{ items: T[] | null }>("GET", path, { query: { labelSelector: selector } });
-    return items ?? [];
+    interface Page { items: T[] | null; metadata?: { continue?: string } }
+    const query: Query = { labelSelector: selector };
+    const first = await this.call<Page>("GET", path, { query });
+    const items = first.items ?? [];
+    let token = first.metadata?.continue;
+    if (!token) return items;
+    const seen = new Set<string>();
+    while (token) {
+      if (seen.has(token)) throw new MinikubeError("MK_K8S_API", "the API server repeated a list continuation token");
+      seen.add(token);
+      const page: Page = await this.call<Page>("GET", path, { query: { ...query, continue: token } });
+      for (const item of page.items ?? []) items.push(item);
+      token = page.metadata?.continue;
+    }
+    return items;
   }
 
   create<T>(path: string, body: unknown): Promise<T> {
