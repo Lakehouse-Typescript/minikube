@@ -2,7 +2,7 @@
 
 Start a local Kubernetes cluster on Docker or Podman. Use the `minikube` CLI or the Node.js API to build an image, deploy it with `kubectl` and test the service in a browser or from your code.
 
-Node.js 22.13+ · [`minikube` on npm](https://www.npmjs.com/package/minikube) · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/minikube/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.13+ · [`minikube` on npm](https://www.npmjs.com/package/minikube) · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/minikube/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Requirements
 
@@ -42,3 +42,9 @@ Use `startTemporary()` to create a cluster for one test. The [namespace example]
 Give each cluster a separate home and kubeconfig. [Run the parallel example](docs/recipes.md#run-two-clusters-concurrently) or explore the [CLI](docs/cli.md) and [library](docs/library.md).
 
 This project is independent of the Kubernetes project. Kubernetes is a trademark of The Linux Foundation. See [third-party notices](THIRD_PARTY_NOTICES).
+
+## Command line
+
+Use `minikube --help` for options and `minikube --version` to check the installed version.
+
+Use `minikube status` after the cluster starts to check the host, kubelet and API server. The [Helm example](https://github.com/Lakehouse-Typescript/helm-typescript) lets you preview a Deployment locally before using the cluster.
