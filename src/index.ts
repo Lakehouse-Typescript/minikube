@@ -22,7 +22,7 @@ export type { PreloadSource } from "./download/artifacts.js";
 export type { Style } from "./output/styles.js";
 export type { WaitComponent } from "./kube/health.js";
 export type { ApiProxy } from "./network/proxy.js";
-export type { PortForward } from "./network/forward.js";
+export type { PortForward, ForwardTarget } from "./network/forward.js";
 export type { Mount, MountOptions } from "./mount/mount.js";
 export type { Tunnel, TunnelOptions, TunnelStatus } from "./network/tunnel.js";
 export type { Logger } from "./util/log.js";

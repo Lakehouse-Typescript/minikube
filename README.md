@@ -2,7 +2,7 @@
 
 Start a local Kubernetes cluster on Docker or Podman. Use the `minikube` CLI or the Node.js API to build an image, deploy it with `kubectl` and test the service in a browser or from your code.
 
-Node.js 22.13+ · [`minikube` on npm](https://www.npmjs.com/package/minikube) · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/minikube/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.13+ · [`minikube` on npm](https://www.npmjs.com/package/minikube) · [Quick start](#quick-start) · [Install from source](#install-from-source) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/minikube/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Requirements
 
@@ -48,3 +48,15 @@ This project is independent of the Kubernetes project. Kubernetes is a trademark
 Use `minikube --help` for options and `minikube --version` to check the installed version.
 
 Use `minikube status` after the cluster starts to check the host, kubelet and API server. The [Helm example](https://github.com/Lakehouse-Typescript/helm-typescript) lets you preview a Deployment locally before using the cluster.
+
+## Install from source
+
+From the repository root, install this checkout in a temporary project. The last command prints the version of the installed `minikube` CLI.
+
+```sh
+npm install
+app=$(mktemp -d)
+npm pack --silent --pack-destination "$app"
+npm --prefix "$app" install "$app"/*.tgz
+"$app/node_modules/.bin/minikube" --version
+```
