@@ -1,6 +1,6 @@
 # Minikube TypeScript features
 
-[Quick start](README.md#quick-start) · [minikube](README.md)
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI](README.md#command-line)
 
 ## Start local clusters
 

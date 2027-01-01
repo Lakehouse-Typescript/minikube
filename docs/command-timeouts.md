@@ -1,5 +1,7 @@
 # Bound a command on a running cluster
 
+[Project overview](../README.md) · [Quick start](../README.md#quick-start) · [CLI](../README.md#command-line) · [Features](../FEATURES.md)
+
 With an existing cluster handle, give each command its own budget in milliseconds.
 
 ```ts

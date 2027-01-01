@@ -1,5 +1,9 @@
 # Command line
 
+[Project overview](../README.md) · [Quick start](../README.md#quick-start) · [CLI](../README.md#command-line) · [Features](../FEATURES.md)
+
+[Working next to the original](#working-next-to-the-original) · [Restarting a cluster](#restarting-a-cluster) · [Where values come from](#where-values-come-from) · [Exit codes](#exit-codes) · [Load addon images from the host](#load-addon-images-from-the-host) · [Drivers and Kubernetes versions](#drivers-and-kubernetes-versions) · [CLI behavior](#cli-behavior)
+
 Use `minikube <command> --help` to inspect the commands, options and environment variables
 for minikube v1.39.0. This page covers scripting conventions, exit codes and differences
 from the upstream CLI.

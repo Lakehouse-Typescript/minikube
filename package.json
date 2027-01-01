@@ -57,6 +57,7 @@
     "THIRD_PARTY_NOTICES"
   ],
   "scripts": {
+    "cli": "node bin/minikube.js",
     "build": "node scripts/prepare-build.mjs && tsc -p tsconfig.json",
     "prepack": "npm run build && tsx --test --test-name-pattern=\"names error codes and versions|prints both versions|copies the licenses\" test/docs.test.ts test/cli.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",

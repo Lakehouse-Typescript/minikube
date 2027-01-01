@@ -1,6 +1,8 @@
 # Minikube deployment and testing recipes
 
-[Quick start](../README.md) · [Deploy a local app](#deploy-a-local-app) · [Library](#library) · [Clusters in tests](#clusters-in-tests) · [Run two clusters concurrently](#run-two-clusters-concurrently)
+[Project overview](../README.md) · [Quick start](../README.md#quick-start) · [CLI](../README.md#command-line) · [Features](../FEATURES.md)
+
+[Deploy a local app](#deploy-a-local-app) · [Library](#library) · [Clusters in tests](#clusters-in-tests) · [Run two clusters concurrently](#run-two-clusters-concurrently)
 
 ## Deploy a local app
 

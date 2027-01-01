@@ -1,5 +1,7 @@
 # Library
 
+[Project overview](../README.md) · [Quick start](../README.md#quick-start) · [CLI](../README.md#command-line) · [Features](../FEATURES.md)
+
 ```ts
 import { Minikube } from "minikube";
 

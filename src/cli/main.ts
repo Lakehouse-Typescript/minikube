@@ -139,7 +139,7 @@ export async function main(words: readonly string[], env: NodeJS.ProcessEnv = pr
   if (helpFirst || flags.bool("help") || isGroup) {
     print(helpText(path));
     if (path.name === "" && flags.bool("help")) {
-      print("\nUsage: minikube <command> [options]\n\n  -h, --help  Show this help\n  --version   Print the version\n\nExample:\n  minikube status\n");
+      print("\nUsage: minikube <command> [options]\n\n  -h, --help  Show this help\n  --version   Print the installed version\n\nExample:\n  minikube status\n");
     }
     return 0;
   }

@@ -59,7 +59,7 @@ describe("the command line", posix, async () => {
     assert.equal(status, 0);
     assert.equal(stderr, "");
     assert.match(stdout, /Usage: minikube <command>/);
-    assert.match(stdout, /--version\s+Print the version/);
+    assert.match(stdout, /--version\s+Print the installed version/);
   });
 
   it("prints both versions before creating a log or profile", async () => {

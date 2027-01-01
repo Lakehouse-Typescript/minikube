@@ -11,7 +11,7 @@ Node.js 22.13+ · [`minikube` on npm](https://www.npmjs.com/package/minikube) ·
 
 ## Quick start
 
-Install the CLI and check the version.
+Start a local cluster and check its status. First, install the CLI and verify the version.
 
 ```sh
 npm install --global minikube
@@ -45,13 +45,24 @@ This project is independent of the Kubernetes project. Kubernetes is a trademark
 
 ## Command line
 
-Use `minikube --help` for options and `minikube --version` to check the installed version.
+Run `minikube --help` to see available options. Run `minikube --version` to check the installed version.
 
 Use `minikube status` after the cluster starts to check the host, kubelet and API server. The [Helm example](https://github.com/Lakehouse-Typescript/helm-typescript) lets you preview a Deployment locally before using the cluster.
 
 ## Install from source
 
-From the repository root, install this checkout in a temporary project. The last command prints the version of the installed `minikube` CLI.
+### Run the local CLI
+
+After `npm install` and `npm run build` in the repository root, use these commands to see the options and version for `minikube`.
+
+```sh
+npm run --silent cli -- --help
+npm run --silent cli -- --version
+```
+
+### Test the npm archive
+
+Pack the checkout and install the archive in a temporary project. The final command prints the version of `minikube` from that project.
 
 ```sh
 npm install

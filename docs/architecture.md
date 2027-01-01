@@ -1,5 +1,7 @@
 # How it works
 
+[Project overview](../README.md) · [Quick start](../README.md#quick-start) · [CLI](../README.md#command-line) · [Features](../FEATURES.md)
+
 A node is a container that runs systemd, from the image `kicbase` of the original. In it run a container runtime, the kubelet, and on
 control planes etcd and the API server, all set up by kubeadm. This package decides what has to happen and does it through
 the programs `docker` or `podman` on this computer. It reuses the original manifests, templates and tables.
