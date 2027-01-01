@@ -2,7 +2,7 @@
 
 A node is a container that runs systemd, from the image `kicbase` of the original. In it run a container runtime, the kubelet, and on
 control planes etcd and the API server, all set up by kubeadm. This package decides what has to happen and does it through
-the programs `docker` or `podman` on this computer. It holds no other code from the original than manifests, templates and tables.
+the programs `docker` or `podman` on this computer. It reuses the original manifests, templates and tables.
 
 ## A start
 
@@ -15,7 +15,7 @@ the programs `docker` or `podman` on this computer. It holds no other code from 
 6. Apply the pod network, let the other nodes join, and enable the addons, at the same time (`src/cni`, `src/addons`).
 7. Wait until all is healthy, and write the kubeconfig.
 
-The profile is saved as soon as there is something to delete. Running `start` again after a failure goes on where it makes sense.
+The profile is saved as soon as there is something to delete. Run `start` again to resume from the last usable step.
 
 ## Folders
 
@@ -31,12 +31,12 @@ The profile is saved as soon as there is something to delete. Running `start` ag
 | `src/network`, `src/mount` | Forwarded ports, tunnel, proxy, and a 9P2000.L file server for mounts. |
 | `src/config`, `src/pki`, `src/output`, `src/util` | Files on disk, certificates, progress, helpers. |
 
-There are no global variables. A `Context` holds the home folder, the environment, the reporter and the abort signal, and every
-operation gets one, so several can run in one process.
+Each operation has its own `Context` for the home folder, environment, reporter and abort signal.
+Several operations can run together in one process.
 
 ## Tests
 
 - `test/fixtures` holds output of the original: help texts, answers of commands, manifests of addons, and files for kubeadm. The
   tests compare with it.
-- `test/helpers/fake-docker.mjs` stands in for `docker`, so that the tests need no engine and run in seconds.
+- `test/helpers/fake-docker.mjs` stands in for `docker`, so tests run in seconds on the local Node.js runtime.
 - `test/live` starts real clusters.

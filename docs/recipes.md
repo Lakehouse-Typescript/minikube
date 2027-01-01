@@ -35,7 +35,7 @@ npm install minikube
 
 Use a fresh `demo` profile and an `app` directory with a Dockerfile for a
 server that listens on port 8080. This example closes the service tunnel
-before deleting the cluster, including when the request fails.
+before deleting the cluster, whatever the request outcome.
 
 ```ts
 import { Minikube } from "minikube";
@@ -91,7 +91,7 @@ test("the chart installs", async () => {
 
 ## Run two clusters concurrently
 
-With the [local requirements](../README.md#requirements) installed, give each client its own home and kubeconfig. Each temporary cluster gets a unique name. The two independent scopes release their clusters before removing local files, even when a status call fails.
+With the [local requirements](../README.md#requirements) installed, give each client its own home and kubeconfig. Each temporary cluster gets a unique name. The two independent scopes release their clusters before removing local files, for every status check outcome.
 
 ```ts
 import { Minikube } from "minikube";
@@ -137,7 +137,7 @@ npm run test:live
 ### Check download reuse
 
 The HTTP fixtures verify a pinned archive locally before reuse. They also
-follow proxy selection, retry a temporary server failure and check the
+follow proxy selection, retry transient server errors and check the
 installed file mode and checksum.
 
 ```sh

@@ -61,7 +61,7 @@ console.log(all.map(({ name }) => name));
 ```
 
 `start` resolves when the cluster is ready to use. `minikube.download({ kubernetesVersion })` gets everything that a start needs, for
-a computer that has no network later.
+a computer that will run offline.
 
 Use `await cluster.stopAfter("30m")` to schedule a stop. Each cluster has one timer. A new schedule replaces the old one
 once it is saved. `await cluster.cancelStop()` returns `true` if it cancelled a pending stop. Once the cluster starts stopping,
@@ -184,7 +184,7 @@ await using mount = await cluster.mount({ source: "./data", target: "/data" });
 console.log(mount.target);
 ```
 
-Arguments go to the program as they are; no shell reads them.
+Arguments go directly to the program, bypassing shell expansion.
 
 ## Progress
 

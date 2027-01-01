@@ -64,7 +64,7 @@ minikube addons enable metrics-server --images=MetricsServer=registry.k8s.io/met
 
 Output for scripts:
 
-- Messages about a missing cluster go to standard error. In the original, `$(minikube ip)` captures them.
+- Cluster lookup diagnostics go to standard error. In the original, `$(minikube ip)` captures them.
 - `ssh` gives the output of the command unchanged. The original adds carriage returns.
 - Use `status -o json` for scripts. Formats outside the supported set, including `status -o yaml`, return an error here and empty output upstream.
 - `docker-env -o json|yaml|text` works with every shell.
